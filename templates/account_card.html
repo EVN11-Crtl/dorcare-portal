@@ -1,0 +1,10 @@
+{% from "_ui.html" import icon %}
+<section class="idcard">
+  <div class="idhead">{{ icon('shield') }}<div><b>DORSU Clinic ID</b><small>Health Services Unit</small></div></div>
+  <div class="idwho">
+    {% if user.photo %}<img class="avatar" src="{{ url_for('photo', uid=user.id) }}" alt="Your photo">{% else %}<div class="avatar">{{ user.name[:1]|upper }}</div>{% endif %}
+    <div><h2>{{ user.name }}</h2><p>{{ user.role|title }} · ID {{ user.id_number }}</p>{% if user.department %}<p>{{ user.department }}</p>{% endif %}</div>
+  </div>
+  <div class="qrframe"><i></i><i></i><i></i><i></i><img src="{{ url_for('my_qr') }}" alt="Your clinic QR code"></div>
+  <p class="scanme">Scan at the clinic desk</p>
+</section>

@@ -1,0 +1,103 @@
+{% from "_ui.html" import icon %}
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08225e">
+<link rel="preload" href="{{ url_for('static', filename='fonts/dmsans.woff') }}" as="font" type="font/woff" crossorigin>
+<link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+<link rel="apple-touch-icon" href="{{ url_for('static', filename='touch-icon.png') }}">
+<link rel="manifest" href="{{ url_for('manifest') }}">
+{% block head %}{% endblock %}
+<title>{% if user and unread_count() %}({{ unread_count() }}) {% endif %}{% block title %}Home{% endblock %} · DOrCare</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+{% block style %}{% endblock %}
+<script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+{% set patient = user and user.role not in ['admin', 'doctor', 'nurse'] %}
+{% set pending = patient and not user.email_ok %}
+<body class="{{ ('app patient' if patient else 'app staff') if user else 'guest' }} {% block bodyclass %}{% endblock %}">
+{% set waiting = waiting_counts() if user else {} %}
+{% macro item(endpoint, label, name, also=[], count_of='', extra='', kind='', short='') %}{% set here = (request.endpoint == endpoint and (not kind or (request.view_args or {}).get('kind') == kind)) or request.endpoint in also %}<a href="{{ url_for(endpoint, kind=kind) if kind else url_for(endpoint) }}" class="{{ extra }}{% if here %} on{% endif %}"{% if here %} aria-current="page"{% endif %}{% if short %} aria-label="{{ label }}"{% endif %}>{{ icon(name) }}{% if short %}<span class="long">{{ label }}</span><span class="short" aria-hidden="true">{{ short }}</span>{% else %}<span>{{ label }}</span>{% endif %}{% if count_of %}{% set n = waiting.get(count_of, 0) %}<b class="count navcount" data-waiting="{{ count_of }}" title="Not opened yet"{% if not n %} hidden{% endif %}>{{ n }}</b>{% endif %}</a>{% endmacro %}
+{% macro bell(extra='') %}{% set n = unread_count() %}<a class="bell {{ extra }}{% if request.endpoint == 'notifications' %} on{% endif %}" href="{{ url_for('notifications') }}" data-count-url="{{ url_for('notification_count') }}">{{ icon('bell') }}<span>Notifications</span><b class="count"{% if not n %} hidden{% endif %}>{{ n }}</b></a>{% endmacro %}
+<div id="progress" aria-hidden="true"></div>
+{% if user %}<div id="idle" role="alert" data-life="{{ config.PERMANENT_SESSION_LIFETIME.total_seconds()|int }}" hidden><p>For your safety you will be signed out in a few minutes. Anything you are typing will be lost.</p><button type="button" id="stay" class="big">Stay signed in</button></div>{% endif %}
+<div id="busy" role="status" hidden><div class="busy-box"><span class="loader" aria-hidden="true"><i></i><i></i><b></b></span><p id="busy-text">Working…</p></div></div>
+{% if user %}
+<header>
+  <a class="brand" href="{{ url_for('home') }}"><img src="{{ url_for('static', filename='logo.png') }}" alt=""><span>DOrCare<small>DOrSU Health and Wellness</small></span></a>
+  {% if not patient %}<input type="checkbox" id="menu" class="menu-toggle"><label for="menu" class="menu-button">☰ Menu <b class="count"{% if not unread_count() %} hidden{% endif %}>{{ unread_count() }}</b></label>{% endif %}
+  {% if patient and not pending %}<div class="quick">{{ item('history', 'History', 'clock') }}{{ bell() }}{{ item('account', 'Account', 'user') }}</div>{% endif %}
+  {% if not pending %}<nav aria-label="Main">
+    {% if patient %}
+      {{ item('home', 'Home', 'home') }}
+      {{ item('erx_list', 'e-Prescription', 'pen', ['erx_view'], 'erx', short='e-Rx') }}
+      {{ item('prescriptions', 'AI Reader', 'scan', ['prescription'], 'prescription', short='AI Reader') }}
+      {{ item('labs', 'Laboratory Result', 'flask', ['lab'], 'lab', short='Laboratory') }}
+      {{ item('certs', 'Medical Certificate', 'cert', ['cert'], 'certificate', short='Certificate') }}
+      {{ item('health_chat', 'Health Chat', 'chat', ['chat_view'], 'chat', short='Chat') }}
+      {{ item('history', 'History', 'clock', extra='wide') }}
+    {% else %}
+      {{ item('home', 'Dashboard', 'home') }}
+      <p class="navgroup">Requests</p>
+      {{ item('submissions', 'Prescription Uploads', 'scan', ['prescription'], 'prescription', kind='prescription') }}
+      {{ item('submissions', 'Laboratory Result', 'flask', ['lab'], 'lab', kind='lab') }}
+      {{ item('submissions', 'Medical Certificate', 'cert', ['cert'], 'certificate', kind='certificate') }}
+      {{ item('doctor_requests', 'Doctor Requests', 'chat', ['chat_view'], 'chat') }}
+      <p class="navgroup">Clinic</p>
+      {{ item('erx_list', 'e-Prescriptions', 'pen', ['erx_view', 'erx_new', 'erx_pick']) }}
+      {{ item('consultations', 'Consultations', 'pulse', ['consultation', 'consultation_new', 'consultation_pick', 'consultation_edit']) }}
+      {{ item('medicines', 'Medicines', 'pill', ['medicine']) }}
+      {{ item('scan', 'QR scanner', 'qr', ['person']) }}
+      {{ item('attendance', 'Attendance', 'clock') }}
+      <p class="navgroup">Reports</p>
+      {{ item('statistics', 'Statistics', 'chart') }}
+      {% if user.role == 'admin' %}{{ item('activity', 'Activity log', 'list') }}{% else %}{{ item('history', 'History', 'list') }}{% endif %}
+      {{ item('evaluation', 'AI accuracy report', 'check') }}
+      {% if user.role == 'admin' %}
+      <p class="navgroup">Administration</p>
+      {{ item('admin', 'Users', 'users', ['edit_user']) }}
+      {{ item('alerts_page', 'Alerts', 'alert') }}
+      {{ item('system_status', 'System status', 'gear') }}
+      {{ item('problem_reports', 'Problem reports', 'list') }}
+      {{ item('school_records', 'University records', 'shield') }}
+      {% endif %}
+      <p class="navgroup">Tools</p>
+      {{ item('announcements', 'Announcements', 'megaphone', ['announcement_new', 'announcement_edit']) }}
+      {{ item('ai_test', 'Test AI reader', 'spark') }}
+      {% if user.role == 'doctor' %}{{ item('signature', 'My signature', 'pen') }}{% endif %}
+    {% endif %}
+    <hr>
+    {{ bell('wide') }}
+    {{ item('account', 'Account', 'user', extra='wide') }}
+  </nav>{% endif %}
+  <a class="me" href="{{ url_for('verify_email_page' if pending else 'account') }}"><i aria-hidden="true">{% if user.has_photo %}<img src="{{ url_for('photo', uid=user.id, s='small') }}" alt="" width="38" height="38">{% else %}{{ user.name[:1]|upper }}{% endif %}</i><span>{{ user.name }}<small>{{ user.role }}</small></span></a>
+  <form class="logout" method="post" action="{{ url_for('logout') }}" data-loading="Signing out…"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="signout">Sign out</button></form>
+</header>
+{% endif %}
+<div class="page">
+<main>
+  <a id="toast" role="status" href="{{ url_for('notifications') if user else '#' }}" hidden>New update. Open notifications</a>
+  {% if user and request.endpoint not in ['home', 'verify_email_page'] %}{% set ep = request.endpoint %}{% set lists = {'prescription': ('prescription', 'prescriptions'), 'lab': ('lab', 'labs'), 'cert': ('certificate', 'certs')} %}
+  {% if ep in lists %}{% set back = url_for(lists[ep][1]) if patient else url_for('submissions', kind=lists[ep][0]) %}
+  {% elif ep == 'erx_view' %}{% set back = url_for('erx_list') %}
+  {% elif ep == 'erx_pick' %}{% set back = url_for('home') %}
+  {% elif ep == 'erx_new' %}{% set back = url_for('person', uid=request.view_args.uid) %}
+  {% elif ep == 'chat_view' %}{% set back = url_for('health_chat' if patient else 'doctor_requests') %}
+  {% elif ep == 'edit_user' %}{% set back = url_for('admin') %}
+  {% elif ep == 'person' %}{% set back = url_for('scan') %}
+  {% elif ep == 'consultation' %}{% set back = url_for('consultations') %}
+  {% elif ep == 'consultation_edit' %}{% set back = url_for('consultation', vid=request.view_args.vid) %}
+  {% elif ep == 'consultation_new' %}{% set back = url_for('person', uid=request.view_args.uid) %}
+  {% elif ep == 'medicine' %}{% set back = url_for('medicines') %}
+  {% elif ep in ['announcement_new', 'announcement_edit'] %}{% set back = url_for('announcements') %}
+  {% elif ep == 'my_data' %}{% set back = url_for('account') %}
+  {% else %}{% set back = url_for('home') %}{% endif %}
+  <p class="back"><a class="button secondary small" href="{{ back }}">← Back</a></p>{% endif %}
+  {% for m in get_flashed_messages() %}<p class="flash" role="status">{{ m }}</p>{% endfor %}
+  {% block body %}{% endblock %}
+</main>
+<footer>Davao Oriental State University · Health Services Unit · Records are confidential (RA 10173) · <a href="{{ url_for('privacy') }}">Privacy Notice</a>{% if user and not pending and request.endpoint != 'report_problem' %} · <a href="{{ url_for('report_problem', **{'from': request.path}) }}">Report a problem</a>{% endif %}</footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% block title %}Medicines{% endblock %}
+{% block body %}
+<div class="page-head"><div><h1>Medicines</h1><p class="muted">{{ total }} in use{% if low %} · <b>{{ low }} running low</b>{% endif %}{% if out %} · <b>{{ out }} finished</b>{% endif %}</p></div></div>
+<form class="card filters" method="get">
+  <label>Search <input name="q" value="{{ term }}" maxlength="80" placeholder="Medicine name"></label>
+  <label>Show <select name="show"><option value="">In use</option><option value="low"{% if show == 'low' %} selected{% endif %}>Running low or finished</option><option value="all"{% if show == 'all' %} selected{% endif %}>Everything, also retired</option></select></label>
+  <div class="actions"><button>Filter</button><a class="button secondary" href="{{ url_for('medicines') }}">Clear</a></div>
+</form>
+<table class="records"><tr><th>Medicine</th><th>In stock</th><th>Add stock</th><th></th></tr>
+{% for m in rows %}{% set s = level(m.stock, m.low_at) %}<tr{% if not m.active %} class="retired"{% endif %}><td data-label="Medicine"><div><a href="{{ url_for('medicine', mid=m.id) }}">{{ m.name }}</a>{% if not m.active %} <span class="tag rejected">retired</span>{% endif %}<span class="sub muted">Warn at {{ m.low_at }} or fewer</span></div></td>
+<td data-label="In stock"><b>{{ m.stock }}</b> {{ m.unit }} {% if m.active and s == 'out' %}<span class="tag rejected">finished</span>{% elif m.active and s == 'low' %}<span class="tag pending">low</span>{% endif %}</td>
+<td data-label="Add stock">{% if m.active %}<form class="inline" method="post" data-loading="Saving…"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ m.id }}"><label class="sr-only" for="q{{ m.id }}">How many to add to {{ m.name }}</label><input id="q{{ m.id }}" name="qty" inputmode="numeric" maxlength="7" placeholder="How many" required autocomplete="off"><button name="action" value="restock">Add</button></form>{% else %}—{% endif %}</td>
+<td data-label="More"><a class="button secondary small" href="{{ url_for('medicine', mid=m.id) }}">Details</a></td></tr>
+{% else %}<tr><td colspan="4">{{ 'Nothing matches.' if term or show else 'No medicine yet. Add the first one below.' }}</td></tr>{% endfor %}</table>
+<form class="card" method="post" data-loading="Saving…"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><h2>Add a medicine</h2>
+<div class="two"><label>Name <input name="name" maxlength="80" required placeholder="e.g. Paracetamol 500 mg"></label>
+<label>Counted in <input name="unit" maxlength="20" placeholder="tablet" value="tablet"></label></div>
+<div class="two"><label>Starting stock <input name="stock" inputmode="numeric" maxlength="7" value="0"></label>
+<label>Warn me at or below <input name="low_at" inputmode="numeric" maxlength="7" value="10"></label></div>
+<button name="action" value="add">Add medicine</button></form>
+{% endblock %}

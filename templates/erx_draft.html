@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}Prescription not signed yet{% endblock %}
+{% block body %}
+<h1>Waiting for signature <span class="tag pending">Not signed</span></h1>
+<p class="muted">{{ r.patient }} · To be signed by {{ r.doctor }}</p>
+<p class="notice warn"><strong>This is not a valid prescription yet.</strong> No doctor has signed it, and it may still change. Do not buy or take medicine based on it.</p>
+<section class="card"><ol>{% for i in d['items'] %}<li><strong>{{ i.medicine }} {{ i.dosage }}</strong>{% if i.quantity %} · {{ i.quantity }}{% endif %}<br>{{ i.instructions }}</li>{% endfor %}</ol>
+{% if d.notes %}<p>Notes: {{ d.notes }}</p>{% endif %}</section>
+<p class="muted">The PDF and QR code appear after the doctor signs.</p>
+{% endblock %}

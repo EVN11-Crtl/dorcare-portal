@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% block title %}{{ 'Correct consultation' if visit else 'New consultation' }}{% endblock %}
+{% block body %}
+<h1>{{ 'Correct consultation #' ~ visit.id if visit else 'New consultation' }}</h1>
+<p class="muted">{{ p.name }} · ID {{ p.id_number }}{% if p.course %} · {{ p.course }}{% endif %}</p>
+<p class="card"><strong>Allergies on record:</strong> {{ p.allergies or 'none recorded' }}</p>
+<form class="card" method="post" data-loading="Saving…"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<label>What the patient came for <textarea name="complaint" rows="2" maxlength="500" required{% if not visit %} autofocus{% endif %}>{{ form.get('complaint', '') }}</textarea></label>
+<fieldset><legend>Vital signs</legend>
+<p class="muted">Fill in only what was measured.</p>
+<div class="vitals-form">
+{% for name, spec in VITALS.items() %}<label>{{ spec[0] }} <input name="{{ name }}" inputmode="{{ 'numeric' if spec[3] else 'decimal' }}" maxlength="6" autocomplete="off" value="{{ form.get(name, '') }}"></label>
+{% endfor %}</div></fieldset>
+<label>Diagnosis <textarea name="diagnosis" rows="2" maxlength="500">{{ form.get('diagnosis', '') }}</textarea></label>
+<label>Treatment given <textarea name="treatment" rows="3" maxlength="1000">{{ form.get('treatment', '') }}</textarea></label>
+<label>Advice to the patient <textarea name="advice" rows="3" maxlength="1000">{{ form.get('advice', '') }}</textarea></label>
+<label>Come back on (optional) <input type="date" name="followup" min="{{ today }}" value="{{ form.get('followup', '') }}"></label>
+{% if not visit %}<fieldset><legend>Medicines given (optional)</legend>
+{% if meds %}<p class="muted">They are taken from the stock when you save. Need more than {{ rows|length }}? Save first, then add the rest on the next page.</p>
+{% for n in rows %}<div class="two"><label>Medicine {{ n }} <select name="med_{{ n }}"><option value="">None</option>{% for m in meds %}<option value="{{ m.id }}"{% if form.get('med_' ~ n)|string == m.id|string %} selected{% endif %}>{{ m.name }} ({{ m.stock }} {{ m.unit }} left)</option>{% endfor %}</select></label>
+<label>How many <input name="qty_{{ n }}" inputmode="numeric" maxlength="5" autocomplete="off" value="{{ form.get('qty_' ~ n, '') }}"></label></div>
+{% endfor %}{% else %}<p class="muted">No medicine is in stock. <a href="{{ url_for('medicines') }}">Open the medicine list</a> to add some.</p>{% endif %}</fieldset>{% endif %}
+<div class="actions"><button class="big">{{ 'Save the correction' if visit else 'Save consultation' }}</button><a class="button secondary" href="{{ url_for('consultation', vid=visit.id) if visit else url_for('person', uid=p.id) }}">Cancel</a></div>
+</form>
+{% endblock %}

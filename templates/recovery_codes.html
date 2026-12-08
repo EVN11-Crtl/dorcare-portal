@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block title %}Recovery codes{% endblock %}
+{% block body %}
+<h1>Save your recovery codes</h1>
+<div class="card">
+  <p>If you lose your phone, type one of these instead of the 6-digit code. Each works once.</p>
+  <p><b>They are shown only now.</b> Write them down and keep them somewhere private, not on the clinic computer.</p>
+  <ul class="codes">{% for c in codes %}<li><code>{{ c }}</code></li>{% endfor %}</ul>
+  <a class="button" href="{{ url_for('home') }}">I saved them</a>
+</div>
+{% endblock %}

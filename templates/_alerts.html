@@ -1,0 +1,2 @@
+{% macro card(a) %}<article class="alert-card {{ a.level }}"><span class="tag {{ {'high': 'rejected', 'warn': 'pending', 'info': 'completed'}[a.level] }}">{{ {'high': 'Act now', 'warn': 'Check', 'info': 'For your information'}[a.level] }}</span>
+<div><h3>{{ a.title }}</h3><p>{{ a.detail }}</p>{% if a.endpoint %}<p><a href="{{ url_for(a.endpoint, **a.args) }}">Open</a></p>{% endif %}</div></article>{% endmacro %}

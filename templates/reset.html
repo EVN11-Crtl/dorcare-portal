@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block title %}New password{% endblock %}
+{% block body %}
+<div class="auth">
+  {% include "_auth.html" %}
+  <section class="auth-form">
+    <h1>Set a new password</h1>
+    <form method="post" data-loading="Saving…"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label>New password (12 characters or more) <span class="reveal"><input type="password" autocapitalize="none" autocorrect="off" spellcheck="false" name="new" id="password" minlength="12" maxlength="128" required autocomplete="new-password" autofocus><button type="button" data-reveal="password" aria-pressed="false">Show</button></span></label>
+      <label>Type it again <input type="password" autocapitalize="none" autocorrect="off" spellcheck="false" name="again" minlength="12" maxlength="128" required autocomplete="new-password"></label>
+      <button class="big">Change password</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

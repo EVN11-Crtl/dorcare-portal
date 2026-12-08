@@ -1,0 +1,11 @@
+{% from "_ui.html" import icon %}
+<aside class="auth-art">
+  <a class="auth-logo" href="{{ url_for('home') }}" title="Home page"><img src="{{ url_for('static', filename='logo.png') }}" alt=""><span>DOrCare<small>DOrSU Health and Wellness</small></span></a>
+  <h2>Your campus clinic,<br>without the queue.</h2>
+  <ul>
+    <li>{{ icon('scan') }}<span>Upload a prescription photo and follow its status</span></li>
+    <li>{{ icon('flask') }}<span>Send laboratory results from your phone</span></li>
+    <li>{{ icon('cert') }}<span>Get medical certificates anyone can check by QR code</span></li>
+  </ul>
+  <p>Davao Oriental State University · Mati City</p>
+</aside>

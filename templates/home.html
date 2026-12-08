@@ -1,0 +1,30 @@
+{% extends "base.html" %}{% from "_ui.html" import icon, unopened %}{% from "_announcements.html" import strip %}
+{% block body %}
+<section class="hero">
+  <div><h1>Hello, {{ user.name }}</h1><p>{{ user.role|title }} · ID {{ user.id_number }}</p>{% if user.course %}<p>{{ user.course }}</p>{% endif %}</div>
+  <a href="{{ url_for('account') }}" class="myqr"><img src="{{ url_for('my_qr') }}" alt="My clinic QR ID" width="100" height="100"><small>My QR ID</small></a>
+</section>
+
+{{ strip(home_announcements()) }}
+{% if user.role == 'student' and not user.course %}<p class="card">Your profile is missing your course. <a href="{{ url_for('account') }}">Add your course</a></p>{% endif %}
+<div class="tiles paths">
+  <a class="tile erx" href="{{ url_for('erx_list') }}"><b>{{ icon('pen') }}</b><strong>e-Prescription {{ unopened(waiting_counts()['erx']) }}</strong><span>Prescriptions the clinic doctor wrote for you</span></a>
+  <a class="tile rx" href="{{ url_for('prescriptions') }}"><b>{{ icon('scan') }}</b><strong>AI Reader {{ unopened(waiting_counts()['prescription']) }}</strong><span>Upload a paper prescription and the AI reads it</span></a>
+  <a class="tile lab" href="{{ url_for('labs') }}"><b>{{ icon('flask') }}</b><strong>Laboratory Result {{ unopened(waiting_counts()['lab']) }}</strong><span>Send a Laboratory Result to the clinic</span></a>
+  <a class="tile certificate" href="{{ url_for('certs') }}"><b>{{ icon('cert') }}</b><strong>Medical Certificate {{ unopened(waiting_counts()['certificate']) }}</strong><span>Request a Medical Certificate</span></a>
+  <a class="tile visits" href="{{ url_for('consultations') }}"><b>{{ icon('pulse') }}</b><strong>Consultations</strong><span>What the clinic wrote down at your visits</span></a>
+  <a class="tile visits" href="{{ url_for('my_record') }}"><b>{{ icon('list') }}</b><strong>My health record</strong><span>Everything the clinic has for you, in one place</span></a>
+  <a class="tile talk" href="{{ url_for('health_chat') }}"><b>{{ icon('chat') }}</b><strong>Health Chat {{ unopened(waiting_counts()['chat']) }}</strong><span>Ask the AI assistant or request a doctor</span></a>
+</div>
+
+{% set seen = marks() %}
+{% set active = groups|selectattr('rows')|list %}
+<h2>My submissions</h2>
+{% if not active %}<p class="card quiet">Nothing sent yet. Pick one of the options above to get started.</p>{% endif %}
+{% for group in active %}
+<h3>{{ group.title }}</h3>
+<table class="records"><tr><th>{{ group.title }}</th><th>Sent</th><th>Status</th></tr>
+{% for r in group.rows %}{% set s = progress(r) %}{% set mark = seen.get((group.kind, r.id)) %}<tr{% if mark %} class="unopened"{% endif %}><td data-label="Item"><div>{{ unopened(mark) }}<a href="{{ url_for(group.endpoint, rid=r.id) }}">{{ group.title }} #{{ r.id }}</a>{% if r.stage_note %}<span class="sub {{ 'alert' if r.stage == 'wrong' else 'muted' }}">{{ r.stage_note }}</span>{% endif %}</div></td><td data-label="Sent">{{ r.created|when }}</td><td data-label="Status"><span class="tag {{ s[0] }}">{{ s[1] }}</span></td></tr>
+{% endfor %}</table>
+{% endfor %}
+{% endblock %}

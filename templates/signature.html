@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block title %}My signature{% endblock %}
+{% block body %}
+<section class="card narrow"><h1>My signature</h1>
+<p>{{ "A signature is on file." if user.has_signature else "No signature on file yet." }} License number: {{ user.license or 'not set (ask the administrator)' }}</p>
+<form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<label>PNG image, preferably with a transparent background <input type="file" name="file" accept="image/png" required></label>
+<button>Save signature</button></form></section>
+{% endblock %}

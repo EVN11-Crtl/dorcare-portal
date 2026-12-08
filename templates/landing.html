@@ -1,0 +1,87 @@
+{% extends "base.html" %}{% from "_ui.html" import icon %}
+{% block title %}Campus clinic{% endblock %}
+{% block bodyclass %}landing{% endblock %}
+{% block style %}<link rel="stylesheet" href="{{ url_for('static', filename='landing.css') }}">{% endblock %}
+{% block body %}
+<section class="dawn">
+  <div class="scene" aria-hidden="true"><i class="glow"></i><i class="sun"></i><i class="sea"></i><i class="shine"></i><i class="wave far"></i><i class="wave near"></i></div>
+
+  <div class="topbar">
+    <a class="mark" href="{{ url_for('home') }}"><img src="{{ url_for('static', filename='logo.png') }}" width="60" height="60" alt="DOrSU Health Services Unit logo"><span>DOrCare<small>DOrSU Health and Wellness</small></span></a>
+    <a class="button ghost" href="{{ url_for('login') }}">Sign in</a>
+  </div>
+
+  <div class="hero-grid">
+    <div class="pitch">
+      <h1><span>Your campus clinic,</span> <span>without the queue.</span></h1>
+      <p>Send prescriptions, laboratory results and certificate requests to the DOrSU Health Services Unit from your phone, and see when the clinic has acted on them.</p>
+      <div class="cta">
+        <a class="button gold" href="{{ url_for('login') }}">Sign in</a>
+        <a class="button ghost" href="{{ url_for('register') }}">Create an account</a>
+      </div>
+      <p class="who">For DOrSU students, instructors and staff.</p>
+    </div>
+
+    <figure class="demo">
+      <div class="paper">
+        <div class="rx" aria-hidden="true">℞</div>
+        <i class="line w70" aria-hidden="true"></i><i class="line w90" aria-hidden="true"></i><i class="line w55" aria-hidden="true"></i><i class="line w80" aria-hidden="true"></i>
+        <i class="beam" aria-hidden="true"></i>
+      </div>
+      <ol class="track">
+        <li>Photo uploaded</li>
+        <li>AI reading shown to you</li>
+        <li>You share it with the clinic</li>
+        <li>A nurse or doctor checks it</li>
+      </ol>
+      <figcaption>How a prescription moves. Illustration only.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section class="band services" aria-labelledby="services-title">
+  <h2 id="services-title">What you can do here</h2>
+  <ul>
+    <li>{{ icon('pen') }}<div><h3>e-Prescription</h3><p>A prescription written by the clinic doctor, ready to download, with a QR code a pharmacy can check.</p></div></li>
+    <li>{{ icon('scan') }}<div><h3>AI prescription reader</h3><p>Take a photo and see what the AI reads. Share it when you want a nurse or doctor to check it.</p></div></li>
+    <li>{{ icon('flask') }}<div><h3>Laboratory results</h3><p>Upload a photo or PDF. The clinic reviews it and you can follow its status.</p></div></li>
+    <li>{{ icon('cert') }}<div><h3>Medical certificates</h3><p>Request one online. An issued certificate carries a QR code that shows whether it is genuine.</p></div></li>
+    <li>{{ icon('chat') }}<div><h3>Health Chat</h3><p>Ask in Bisaya, Filipino or English. It gives general guidance, not a diagnosis, and you can ask for a doctor.</p></div></li>
+    <li>{{ icon('qr') }}<div><h3>Clinic ID with QR code</h3><p>Show it at the desk so your visit is recorded.</p></div></li>
+    <li>{{ icon('bell') }}<div><h3>Notifications</h3><p>Know when something changes. Alerts on your phone carry no names or health details.</p></div></li>
+  </ul>
+</section>
+
+<section class="band steps" aria-labelledby="steps-title">
+  <h2 id="steps-title">Four steps to start</h2>
+  <ol>
+    <li><h3>Create your account</h3><p>Use your name and your student or employee ID.</p></li>
+    <li><h3>Send what you need</h3><p>A prescription photo, a lab result or a certificate request.</p></li>
+    <li><h3>The clinic acts on it</h3><p>Its status changes as the staff work on it.</p></li>
+    <li><h3>See the result</h3><p>Open the notification to read the clinic's notes.</p></li>
+  </ol>
+</section>
+
+<section class="band trust" aria-labelledby="trust-title">
+  <div>
+    <h2 id="trust-title">Before you share health information</h2>
+    <ul>
+      <li>{{ icon('shield') }}<span>The clinic sees a prescription only after you press share.</span></li>
+      <li>{{ icon('shield') }}<span>Prescription photos and messages to the AI are processed by an online AI service outside the university, even if you do not share them with the clinic.</span></li>
+      <li>{{ icon('shield') }}<span>AI can be wrong. Follow your doctor or pharmacist, not the AI reading.</span></li>
+      <li>{{ icon('shield') }}<span>In an emergency, do not wait for the portal. Call 911 or go to the nearest hospital.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="band closing">
+  <h2>Ready when you are.</h2>
+  <div class="cta">
+    <a class="button big-link" href="{{ url_for('login') }}">Sign in</a>
+    <a class="button secondary big-link" href="{{ url_for('register') }}">Create an account</a>
+  </div>
+  {% include "_install.html" %}
+</section>
+
+<footer class="land-foot">Davao Oriental State University · Health Services Unit · Mati City<br>Records are confidential (RA 10173) · <a href="{{ url_for('privacy') }}">Privacy Notice</a></footer>
+{% endblock %}

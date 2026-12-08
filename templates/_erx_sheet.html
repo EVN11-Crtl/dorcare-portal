@@ -1,0 +1,18 @@
+{# The prescription as a page: the same layout as the PNG download. `full` adds age, sex and allergies. #}
+<article class="rxsheet {{ state }}">
+  <div class="rxhead"><img src="{{ url_for('static', filename='logo.png') }}" width="64" height="64" alt="">
+    <div><strong>DAVAO ORIENTAL STATE UNIVERSITY</strong><span>Health Services Unit, Mati City</span><em>e-Prescription</em></div></div>
+  <div class="rxbody">
+    <div class="rxtitle"><h1>PRESCRIPTION</h1><p><b>No. {{ d.number }}</b><span>Issued {{ d.issued }}</span></p></div>
+    <dl class="rxrows"><dt>Patient</dt><dd>{{ d.patient }} <small>ID No. {{ d.id_number }}</small></dd>
+      {% if full %}<dt>Age / Sex</dt><dd>{% if d.age != '' or d.sex != '' %}{{ [d.age|string, d.sex]|select|join('   ') }}{% else %}-{% endif %}</dd>
+      <dt>Allergies</dt><dd>{{ d.allergies or 'none recorded' }}</dd>{% endif %}</dl>
+    <p class="rxmark">Rx</p>
+    <ol class="rxitems">{% for i in d['items'] %}<li><strong>{{ i.medicine }} {{ i.dosage }}{% if i.quantity %} <span># {{ i.quantity }}</span>{% endif %}</strong><em>Sig: {{ i.instructions }}</em></li>{% endfor %}</ol>
+    {% if d.notes %}<p class="rxnotes">Notes: {{ d.notes }}</p>{% endif %}
+    <p class="rxvalid">{% if state == 'cancelled' %}Cancelled. Do not use this prescription.{% elif state == 'expired' %}Expired on {{ d.valid_until }}{% else %}Valid until {{ d.valid_until }}{% endif %}</p>
+    {% if reason %}<p class="rxnotes">Reason: {{ reason }}</p>{% endif %}
+    <div class="rxby"><strong>{{ d.doctor }}</strong><span>{% if d.license %}License No. {{ d.license }}{% else %}Administrator, Health Services Unit{% endif %}</span></div>
+    <p class="rxfoot">Not valid for dangerous drugs, which need the official DOH form.</p>
+  </div>
+</article>

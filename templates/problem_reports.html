@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}Problem reports{% endblock %}
+{% block body %}
+<div class="page-head"><div><h1>Problem reports</h1><p class="muted">Notes sent by patients and staff with the “Report a problem” link.</p></div></div>
+{% for p in rows %}<article class="card{% if p.handled_at %} quiet{% endif %}">
+  <div class="card-head"><h2>{{ p.name }}</h2><span class="tag {{ 'completed' if p.handled_at else 'pending' }}">{{ 'Handled' if p.handled_at else 'Open' }}</span></div>
+  <p class="pre">{{ p.note }}</p>
+  <p class="muted">{{ p.role|capitalize }} · {{ p.created|when }}{% if p.page %} · <code>{{ p.page }}</code>{% endif %}</p>
+  <form method="post" action="{{ url_for('problem_report_update', pid=p.id) }}" data-loading="Saving…"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <button class="secondary small">{{ 'Reopen' if p.handled_at else 'Mark as handled' }}</button></form>
+</article>
+{% else %}<p class="card quiet">No problem reports. People can send one from the link at the bottom of every page.</p>{% endfor %}
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% from "_ui.html" import status_card, patient_notice %}{% block title %}Laboratory Result #{{ r.id }}{% endblock %}
+{% block body %}
+<h1>Laboratory Result #{{ r.id }} {% set p = progress(r) %}<span class="tag {{ p[0] }}">{{ p[1] }}</span></h1>
+<p class="muted">{{ r.test_type }} · {{ r.patient }} · {{ r.created|when }}</p>
+{% if user.role not in CLINIC and user.role != 'admin' %}{{ patient_notice(r) }}{% endif %}
+<div class="card"><p><a data-download href="{{ url_for('lab_file', rid=r.id) }}">Open file: {{ r.original }}</a></p>{% if r.note %}<p>Patient note: {{ r.note }}</p>{% endif %}</div>
+{% if r.feedback and (r.status == 'reviewed' or user.role in CLINIC or user.role == 'admin') %}<div class="card"><h2>Doctor's feedback</h2><p class="pre">{{ r.feedback }}</p><p class="muted">{{ r.reviewer }} · {{ r.reviewed|when }}</p></div>{% endif %}
+{% if user.role in CLINIC or user.role == 'admin' %}{{ status_card('lab', r, user, csrf_token(), stage_choices('lab', user.role), progress(r), 'Diagnostic remarks (optional)' if user.role == 'doctor' else 'Notes / remarks (optional)') }}{% endif %}
+{% endblock %}

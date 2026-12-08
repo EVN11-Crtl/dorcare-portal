@@ -1,0 +1,56 @@
+{% extends "base.html" %}{% block title %}Privacy Notice{% endblock %}
+{% block body %}
+<section class="card prose">
+<p class="seal"><img src="{{ url_for('static', filename='logo.png') }}" alt="">DOrSU Health Services Unit</p>
+<h1>Privacy Notice</h1>
+<p class="muted">Davao Oriental State University, Mati City. Under the Data Privacy Act of 2012 (Republic Act 10173). Last updated 3 December 2026.</p>
+
+<h2>Who is responsible</h2>
+<p>The Health Services Unit of Davao Oriental State University (DOrSU) runs this portal, called DOrCare (the DOrSU Health and Wellness portal), and decides how your information is used.</p>
+
+<h2>What we collect</h2>
+<ul>
+<li><b>Your account:</b> name, email, ID number, course or office, role, and a phone number if you add one.</li>
+<li><b>What you send the clinic:</b> photos of prescriptions, laboratory results, medical certificate requests, and your Health Chat messages.</li>
+<li><b>What the clinic records for you:</b> e-Prescriptions, medical certificates, the clinic's notes and replies, the status of your requests, and visits recorded when your Clinic ID QR code is scanned.</li>
+<li><b>Security records:</b> sign-in and account activity, so that the clinic can find out who did what.</li>
+</ul>
+
+<h2>Why we use it</h2>
+<p>To give you clinic services: reading and checking prescriptions, reviewing laboratory results, issuing e-Prescriptions and medical certificates, recording visits, and telling you when something changes. We also use it to keep the portal safe. We do not sell your information and we do not use it for advertising.</p>
+<p>We use it because you agreed when you created your account. You can withdraw your consent by asking the clinic to close your account (see Your rights).</p>
+
+<h2>Who can see it</h2>
+<p>Your records are visible to you and to the clinic staff who need them (doctors, nurses and the administrator). A prescription photo you read with the AI stays private to you until you choose <b>Share with Clinic for Verification</b>. Alerts sent to your phone or email never carry your name or any health details; they only ask you to sign in.</p>
+
+<h2>Companies outside the university</h2>
+<p>Some work is done by online services, which are companies outside the university:</p>
+<ul>
+<li><b>AI service ({{ ai_status().provider }}{% if ai_status().provider != 'Cohere' %}, with Cohere as a backup if it is set up{% endif %}):</b> reads the prescription photos you upload and answers your Health Chat messages. The photo is re-saved before it is sent, which removes camera information such as location. Do not send a document that is not yours.</li>
+{% if cloud %}<li><b>Online database (Supabase):</b> where the portal's records are stored.</li>{% endif %}
+<li><b>Email and text message services:</b> only if the clinic has turned them on; the messages carry no health information.</li>
+</ul>
+<p>The AI is a helper, not a doctor. It can make mistakes, so what it reads is checked before the clinic acts on it, and medicines it cannot read clearly are not shown to you as a guess. Health Chat gives general guidance, not a diagnosis.</p>
+
+<h2>How long we keep it</h2>
+<p>{{ retention or "Your records are kept for as long as the clinic needs them to serve you and as the university's records rules require. Ask the Data Protection Officer for the exact period." }}</p>
+
+<h2>Your rights</h2>
+<p>Under the Data Privacy Act you may be informed about how your information is used, see it, ask to correct it, object to its use, ask to have it blocked or erased, receive a copy in a common format, and claim damages if you were harmed by misuse. To use a right, write to the Data Protection Officer below. Signed-in patients can download a copy of their data or erase their account under <b>Account, My data</b>. The clinic keeps its own medical records (consultations, issued certificates and e-prescriptions) for the retention period below, without your name once you erase your account. If you are not satisfied, you may complain to the National Privacy Commission (privacy.gov.ph).</p>
+
+<h2>How we protect it</h2>
+<ul>
+<li>The connection is encrypted (HTTPS) and passwords are stored in a form nobody can read back.</li>
+<li>Clinic staff and administrators sign in with a second step (an authenticator app code).</li>
+<li>Each person sees only what their role allows, and staff actions are recorded in an activity log.</li>
+<li>Uploaded files are checked, and repeated wrong sign-in attempts are blocked for a while.</li>
+</ul>
+
+<h2>Data Protection Officer</h2>
+<p>{% if dpo.name %}<b>{{ dpo.name }}</b>{% else %}The Data Protection Officer{% endif %}, Davao Oriental State University, Mati City.{% if dpo.email %} Email: <a href="mailto:{{ dpo.email }}">{{ dpo.email }}</a>.{% else %} The contact details are posted at the Health Services Unit.{% endif %}</p>
+
+<h2>Changes</h2>
+<p>If this notice changes, the new date is shown at the top of this page.</p>
+<p class="center"><a href="{{ url_for('home') }}">Back</a></p>
+</section>
+{% endblock %}

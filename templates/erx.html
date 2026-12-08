@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block title %}e-Prescription {{ d.number }}{% endblock %}
+{% block body %}
+{% set full = true %}{% set reason = r.revoke_reason if r.revoked_at else '' %}
+{% include "_erx_sheet.html" %}
+<p><a class="button" data-download href="{{ url_for('erx_png', rid=r.id) }}">Download PNG</a> <a class="button secondary" data-download href="{{ url_for('erx_pdf', rid=r.id) }}">Download PDF</a> <button type="button" class="secondary" data-print>Print</button></p>
+<p class="link">Verification link: <a href="{{ link }}">{{ link }}</a></p>
+{% if user.role in ['doctor', 'admin'] and not r.revoked_at %}
+<form class="card" method="post" data-loading="Saving…"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<label>Reason for cancelling <input name="reason" maxlength="300" required></label>
+<label>Your password <input type="password" name="password" required autocomplete="current-password"></label>
+<button class="secondary danger">Cancel this prescription</button></form>
+{% endif %}
+{% endblock %}

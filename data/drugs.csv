@@ -1,0 +1,65 @@
+name,generic,kind
+Paracetamol,Paracetamol,generic
+Biogesic,Paracetamol,brand
+Tempra,Paracetamol,brand
+Calpol,Paracetamol,brand
+Ibuprofen,Ibuprofen,generic
+Advil,Ibuprofen,brand
+Medicol,Ibuprofen,brand
+Alaxan,Ibuprofen + Paracetamol,brand
+Mefenamic Acid,Mefenamic Acid,generic
+Dolfenal,Mefenamic Acid,brand
+Naproxen,Naproxen,generic
+Celecoxib,Celecoxib,generic
+Aspirin,Aspirin,generic
+Amoxicillin,Amoxicillin,generic
+Himox,Amoxicillin,brand
+Amoxil,Amoxicillin,brand
+Co-Amoxiclav,Amoxicillin + Clavulanic Acid,generic
+Augmentin,Amoxicillin + Clavulanic Acid,brand
+Cefalexin,Cefalexin,generic
+Cefuroxime,Cefuroxime,generic
+Cefixime,Cefixime,generic
+Azithromycin,Azithromycin,generic
+Clarithromycin,Clarithromycin,generic
+Ciprofloxacin,Ciprofloxacin,generic
+Doxycycline,Doxycycline,generic
+Metronidazole,Metronidazole,generic
+Cotrimoxazole,Sulfamethoxazole + Trimethoprim,generic
+Cetirizine,Cetirizine,generic
+Loratadine,Loratadine,generic
+Claritin,Loratadine,brand
+Diphenhydramine,Diphenhydramine,generic
+Phenylephrine,Phenylephrine,generic
+Neozep,Phenylephrine + Chlorphenamine + Paracetamol,brand
+Bioflu,Phenylephrine + Chlorphenamine + Paracetamol,brand
+Decolgen,Phenylpropanolamine + Chlorphenamine + Paracetamol,brand
+Carbocisteine,Carbocisteine,generic
+Solmux,Carbocisteine,brand
+Ambroxol,Ambroxol,generic
+Lagundi,Vitex negundo,generic
+Ascof,Vitex negundo,brand
+Salbutamol,Salbutamol,generic
+Ventolin,Salbutamol,brand
+Montelukast,Montelukast,generic
+Prednisone,Prednisone,generic
+Omeprazole,Omeprazole,generic
+Pantoprazole,Pantoprazole,generic
+Kremil-S,Aluminum Hydroxide + Magnesium Hydroxide + Simethicone,brand
+Loperamide,Loperamide,generic
+Diatabs,Loperamide,brand
+Domperidone,Domperidone,generic
+Hyoscine,Hyoscine Butylbromide,generic
+Buscopan,Hyoscine Butylbromide,brand
+Oral Rehydration Salts,Oral Rehydration Salts,generic
+Metformin,Metformin,generic
+Gliclazide,Gliclazide,generic
+Amlodipine,Amlodipine,generic
+Losartan,Losartan,generic
+Metoprolol,Metoprolol,generic
+Atorvastatin,Atorvastatin,generic
+Simvastatin,Simvastatin,generic
+Ascorbic Acid,Ascorbic Acid,generic
+Ferrous Sulfate,Ferrous Sulfate,generic
+Multivitamins,Multivitamins,generic
+Mupirocin,Mupirocin,generic

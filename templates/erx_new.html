@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% block title %}Create Prescription{% endblock %}
+{% block body %}
+<h1>Create Prescription</h1>
+<p class="muted">{{ p.name }} · ID {{ p.id_number }}</p>
+<p class="card"><strong>Allergies on record:</strong> {{ p.allergies or 'none recorded' }}</p>
+{% if doctor and not licensed %}<p class="card">Your license number is missing. Ask the administrator to add it before you issue a prescription.</p>{% endif %}
+<form class="card" method="post" data-loading="Publishing…"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="patient_shown" value="{{ p.name }}">
+{% for row in filled %}
+{% if loop.index == 3 %}<details{% if filled[2:]|map('join')|join %} open{% endif %}><summary>More medicines</summary>{% endif %}
+<fieldset><legend>Medicine {{ loop.index }}</legend>
+<div class="two"><label>Medicine name <input name="medicine" maxlength="120" value="{{ row[0] }}"{% if loop.first %} required{% endif %}></label>
+<label>Strength <input name="dosage" maxlength="60" value="{{ row[1] }}" placeholder="e.g. 500 mg"></label></div>
+<div class="two"><label>Quantity <input name="quantity" maxlength="30" value="{{ row[2] }}" placeholder="e.g. 21 capsules"></label>
+<label>How to take it <input name="instructions" maxlength="200" value="{{ row[3] }}"{% if loop.first %} required{% endif %} placeholder="e.g. 1 capsule 3x a day"></label></div>
+</fieldset>
+{% if loop.last %}</details>{% endif %}
+{% endfor %}
+<label>Notes (optional) <textarea name="notes" rows="2" maxlength="300">{{ notes }}</textarea></label>
+<div class="two"><label>Valid until <input type="date" name="valid_until" required min="{{ today }}" value="{{ request.form.get('valid_until', default) }}"></label>
+<label>Your password <input type="password" name="password" required autocomplete="current-password"></label></div>
+{% if has_signature %}<label class="check"><input type="checkbox" name="sign" value="1"{% if request.method == 'GET' or request.form.get('sign') %} checked{% endif %}> Add my digital signature</label>{% endif %}
+<p class="muted">It is valid the moment you publish it. The patient can download it right away.</p>
+<button class="big">Publish e-Prescription</button></form>
+{% endblock %}

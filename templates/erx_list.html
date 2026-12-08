@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% from "_ui.html" import unopened %}{% block title %}e-Prescription{% endblock %}
+{% block body %}
+{% set colour = {'valid': 'completed', 'cancelled': 'wrong', 'expired': 'pending'} %}
+<h1>{{ 'My e-Prescriptions' if mine else 'e-Prescriptions' }}</h1>
+{% if mine %}<p class="muted">Written for you by the clinic. It is valid as soon as it appears here. Download it as a picture and show it, or its QR code, at the pharmacy.</p>{% endif %}
+{% if user.role in ['doctor', 'admin'] %}<p><a class="button" href="{{ url_for('erx_pick') }}">Create Prescription</a></p>{% endif %}
+{% set seen = marks() %}
+<table class="records"><tr><th>e-Prescription</th>{% if not mine %}<th>Patient</th>{% endif %}<th>Issued</th><th>Valid until</th><th>Status</th><th>Download</th></tr>
+{% for r, d, state in rows %}{% set mark = seen.get(('erx', r.id)) %}<tr{% if mark %} class="unopened"{% endif %}><td data-label="Item"><div>{{ unopened(mark) }}<a href="{{ url_for('erx_view', rid=r.id) }}">{{ d.number }}</a><span class="muted sub">{{ d['items']|map(attribute='medicine')|join(', ') }}</span></div></td>{% if not mine %}<td data-label="Patient">{{ d.patient }}</td>{% endif %}<td data-label="Issued">{{ d.issued }}</td><td data-label="Valid until">{{ d.valid_until }}</td><td data-label="Status"><span class="tag {{ colour[state] }}">{{ state|title }}</span></td><td data-label="Download"><a class="button small" data-download href="{{ url_for('erx_png', rid=r.id) }}">PNG</a> <a class="button small secondary" data-download href="{{ url_for('erx_pdf', rid=r.id) }}">PDF</a></td></tr>
+{% else %}<tr><td colspan="6">{{ 'No e-Prescriptions yet. When the clinic writes one for you, it appears here.' if mine else 'No e-Prescriptions yet.' }}</td></tr>{% endfor %}</table>
+{% endblock %}

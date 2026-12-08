@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% from "_ui.html" import unopened, pager %}{% block title %}{{ 'Prescription Uploads' if user.role in CLINIC else 'AI Reader' }}{% endblock %}
+{% block body %}
+<h1>{{ 'Prescription Uploads' if user.role in CLINIC else 'AI Prescription Reader' }}</h1>
+{% if user.role not in CLINIC %}
+<form class="card" method="post" data-loading="Uploading your photo…" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<h2>Upload a prescription photo</h2>
+<p class="muted">This reads a prescription you already have on paper. {% if ai_status().ok %}The AI turns the doctor’s handwriting and short codes into plain English as soon as you upload. {% endif %}You choose whether to share it with the clinic. Take a new photo or pick one from your gallery, with the page flat in good light.</p>
+<label>Photo (JPG or PNG, up to 10 MB)
+<input type="file" name="file" accept="image/jpeg,image/png" required></label>
+<button class="big">{{ 'Upload and read' if ai_status().ok else 'Upload' }}</button></form>
+{% endif %}
+<table class="records"><tr><th>Prescription Upload</th>{% if user.role in CLINIC %}<th>Patient</th>{% endif %}<th>Uploaded</th><th>Status</th></tr>
+{% set seen = marks() %}{% for r in rows %}{% set mark = seen.get(('prescription', r.id)) %}<tr{% if mark %} class="unopened"{% endif %}><td data-label="Item"><div>{{ unopened(mark) }}<a href="{{ url_for('prescription', rid=r.id) }}">Prescription Upload #{{ r.id }}</a></div></td>{% if user.role in CLINIC %}<td data-label="Patient">{{ r.patient }}</td>{% endif %}<td data-label="Uploaded">{{ r.created|when }}</td><td data-label="Status">{% set s = progress(r) %}<span class="tag {{ s[0] }}">{{ s[1] }}</span></td></tr>
+{% else %}<tr><td colspan="4">No prescriptions yet.</td></tr>{% endfor %}</table>
+{{ pager('prescriptions', paging) }}
+{% endblock %}

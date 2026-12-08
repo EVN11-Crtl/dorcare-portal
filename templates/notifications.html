@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% from "_ui.html" import unopened %}{% block title %}Notifications{% endblock %}
+{% block body %}
+<div class="page-head"><h1>Notifications</h1>
+{% if unread_count() %}<form method="post" action="{{ url_for('notifications_read') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="secondary">Mark all as read</button></form>{% endif %}</div>
+<ul class="notes">
+{% for n in rows %}<li{% if not n.read_at %} class="unread"{% endif %}><a href="{{ url_for('notification_open', nid=n.id) }}">
+{{ unopened(0 if n.read_at else 1) }}<span>{{ n.text|fullnames }}</span><small class="muted">{{ n.created|when }}</small></a></li>
+{% else %}<li class="card">No notifications yet.</li>{% endfor %}
+</ul>
+{% if rows %}<p class="muted">A yellow number stays on a submission until you open it.</p>{% endif %}
+{% endblock %}

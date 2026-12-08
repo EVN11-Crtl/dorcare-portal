@@ -1,0 +1,10 @@
+instance/
+instance-pilot/
+backups/
+.env
+*.env
+.venv/
+__pycache__/
+*.db
+*.pyc
+.ruff_cache/

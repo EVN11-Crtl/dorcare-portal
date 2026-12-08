@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% block title %}Statistics{% endblock %}
+{% block body %}
+<div class="page-head"><div><h1>Clinic statistics</h1><p class="muted">Numbers only, no names.</p></div></div>
+<form class="card filters" method="get">
+  <label>From <input type="date" name="start" value="{{ start }}" max="{{ today }}"></label>
+  <label>To <input type="date" name="end" value="{{ end }}" max="{{ today }}"></label>
+  <div class="actions"><button>Show</button><a class="button secondary" href="{{ url_for('statistics') }}">Last 30 days</a></div>
+</form>
+<h2>{{ start }} to {{ end }}</h2>
+<div class="tiles">
+<div class="tile stat"><b>{{ summary.visits }}</b>Consultations</div>
+<div class="tile stat"><b>{{ summary.patients }}</b>Different patients seen</div>
+<div class="tile stat"><b>{{ summary.attendance }}</b>Clinic time-ins</div>
+<div class="tile stat"><b>{{ summary.certs }}</b>Certificates issued</div>
+<div class="tile stat"><b>{{ summary.labs }}</b>Laboratory results received</div>
+<div class="tile stat"><b>{{ summary.erx }}</b>e-Prescriptions written</div>
+<div class="tile stat"><b>{{ summary.units }}</b>Medicine units given</div>
+</div>
+<h2>Last 6 months</h2>
+<table><tr><th>Month</th><th>Consultations</th><th>Time-ins</th><th>Certificates</th><th>Laboratory</th><th>e-Prescriptions</th><th>Medicine units</th></tr>
+{% for m in monthly %}<tr><td data-label="Month">{{ m.month.strftime('%B %Y') }}</td><td data-label="Consultations"><div class="meterline"><b>{{ m.visits }}</b><meter min="0" max="{{ top }}" value="{{ m.visits }}" aria-label="{{ m.visits }} of {{ top }}"></meter></div></td><td data-label="Time-ins">{{ m.attendance }}</td><td data-label="Certificates">{{ m.certs }}</td><td data-label="Laboratory">{{ m.labs }}</td><td data-label="e-Prescriptions">{{ m.erx }}</td><td data-label="Medicine units">{{ m.units }}</td></tr>{% endfor %}</table>
+<div class="split">
+<section class="card"><h2>Common diagnoses</h2>{% if diagnoses %}<table><tr><th>Diagnosis (as written)</th><th>Cases</th></tr>{% for r in diagnoses %}<tr><td data-label="Diagnosis">{{ r.name }}</td><td data-label="Cases">{{ r.n }}</td></tr>{% endfor %}</table>{% else %}<p class="muted">No diagnosis written in this period.</p>{% endif %}</section>
+<section class="card"><h2>Who came</h2>{% if courses %}<table><tr><th>Course or group</th><th>Consultations</th></tr>{% for r in courses %}<tr><td data-label="Course">{{ r.name|title if r.name in ['student', 'instructor', 'staff'] else r.name }}</td><td data-label="Consultations">{{ r.n }}</td></tr>{% endfor %}</table>{% else %}<p class="muted">No consultations in this period.</p>{% endif %}</section>
+</div>
+<div class="split">
+<section class="card"><h2>Reasons for coming to the clinic</h2>{% if purposes %}<table><tr><th>Purpose</th><th>Time-ins</th></tr>{% for r in purposes %}<tr><td data-label="Purpose">{{ r.name }}</td><td data-label="Time-ins">{{ r.n }}</td></tr>{% endfor %}</table>{% else %}<p class="muted">No time-ins in this period.</p>{% endif %}</section>
+<section class="card"><h2>Medicines given most</h2>{% if medicines %}<table><tr><th>Medicine</th><th>Given</th></tr>{% for r in medicines %}<tr><td data-label="Medicine">{{ r.name }}</td><td data-label="Given">{{ r.n }} {{ r.unit }}</td></tr>{% endfor %}</table>{% else %}<p class="muted">No medicine was given in this period.</p>{% endif %}</section>
+</div>
+<section class="card"><div class="card-head"><h2>Medicines running low</h2><a class="button secondary small" href="{{ url_for('medicines') }}">Open the medicine list</a></div>
+{% if low %}<table><tr><th>Medicine</th><th>In stock</th></tr>{% for m in low %}<tr><td data-label="Medicine"><a href="{{ url_for('medicine', mid=m.id) }}">{{ m.name }}</a></td><td data-label="In stock">{{ m.stock }} {{ m.unit }} {% if m.stock <= 0 %}<span class="tag rejected">finished</span>{% else %}<span class="tag pending">low</span>{% endif %}</td></tr>{% endfor %}</table>{% else %}<p class="muted">Every medicine in use has enough stock.</p>{% endif %}</section>
+{% endblock %}

@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block title %}Announcements{% endblock %}
+{% block body %}
+<div class="page-head"><div><h1>Announcements</h1></div>{% if manage %}<div class="actions"><a class="button" href="{{ url_for('announcement_new') }}">New announcement</a></div>{% endif %}</div>
+{% for a in rows %}<article class="card announcement">
+<div class="card-head"><h2>{{ a.title }}</h2>{% if a.pinned %}<span class="tag completed">pinned</span>{% endif %}</div>
+<p class="pre">{{ a.body }}</p>
+<p class="muted">{{ a.created|when }}{% if a.author %} · {{ a.author }}{% endif %}{% if a.expires %} · until {{ a.expires }}{% endif %}{% if manage %} · for: {{ audiences[a.audience] if a.audience in audiences else a.audience }}{% endif %}</p>
+{% if manage and (user.role == 'admin' or a.author_id == user.id) %}<div class="actions"><a class="button secondary small" href="{{ url_for('announcement_edit', aid=a.id) }}">Change</a>
+<form method="post" action="{{ url_for('announcement_delete', aid=a.id) }}" data-loading="Removing…" data-confirm="Remove this announcement for everyone?"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="secondary small">Remove</button></form></div>{% endif %}
+</article>
+{% else %}<p class="card quiet">No announcements right now.{% if manage %} Use “New announcement” to post one.{% endif %}</p>{% endfor %}
+{% if past %}<h2>Ended</h2>
+<table class="records"><tr><th>Title</th><th>Ended</th><th></th></tr>
+{% for a in past %}<tr><td data-label="Title">{{ a.title }}</td><td data-label="Ended">{{ a.expires }}</td><td data-label="Action">{% if user.role == 'admin' or a.author_id == user.id %}<a class="button secondary small" href="{{ url_for('announcement_edit', aid=a.id) }}">Change</a>{% endif %}</td></tr>{% endfor %}</table>{% endif %}
+{% endblock %}

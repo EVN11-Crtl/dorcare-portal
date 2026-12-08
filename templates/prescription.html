@@ -1,0 +1,128 @@
+{% extends "base.html" %}{% from "_ui.html" import badge, status_card, patient_notice, medicine_card %}{% block title %}Prescription Upload #{{ r.id }}{% endblock %}
+{% block head %}{% if r.ai_state == 'running' %}<noscript><meta http-equiv="refresh" content="5"></noscript>{% endif %}{% endblock %}
+{% block body %}
+{% set clinic = user.role in CLINIC %}{% set staff = clinic or user.role == 'admin' %}
+<div class="page-head"><div>
+  <h1>Prescription Upload #{{ r.id }} {{ badge(progress(r)) }}{% if r.edited_at %} <span class="tag edited">{{ 'edited by reviewer' if staff else 'corrected' }}</span>{% endif %}</h1>
+  <p class="muted">{{ r.patient }} · uploaded {{ r.created|when }}{% if r.ai_state != 'running' and r.engine == 'ai' %} · read by AI{% endif %}</p>
+</div></div>
+{% if not staff %}{{ patient_notice(r, 'prescription') }}{% endif %}
+{% if r.edited_at and staff %}<p class="notice edited">AI draft edited by {{ editor }} on {{ r.edited_at|when }}. Changed fields are highlighted.</p>{% endif %}
+<div class="split viewer">
+<div class="card photo"><a href="{{ url_for('prescription_file', rid=r.id) }}" data-download><img src="{{ url_for('prescription_file', rid=r.id) }}" alt="Uploaded prescription photo"></a><p class="muted center">Tap the photo to see it full size.</p></div>
+<div>
+{% if r.ai_state == 'running' %}
+  <section class="card reading" data-poll="{{ url_for('prescription_state', rid=r.id) }}" role="status">
+    <div class="card-head"><h2><span class="spinner"></span> Reading your photo…</h2></div>
+    <p class="muted">This usually takes under a minute. This page updates by itself, and you can safely leave it.</p>
+    <div class="skeleton"></div><div class="skeleton short"></div><div class="skeleton"></div><div class="skeleton short"></div>
+  </section>
+{% else %}
+  {% if r.user_id == user.id %}
+    {% if not r.shared_at %}
+    <form class="card share" method="post" action="{{ url_for('prescription_share', rid=r.id) }}" data-loading="Sharing…"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      {% if hard %}<h2>Please share this with the clinic</h2>
+      <p>{{ 'The AI could not read this prescription clearly.' if too_unclear else 'The AI could not read ' ~ ('one medicine' if hard == 1 else hard ~ ' medicines') ~ ' clearly.' }} It did not guess. A nurse or doctor can read it from your photo.</p>
+      {% else %}<h2>Need it checked?</h2>
+      <p>Only you can see this now. A nurse or doctor can compare it with your photo and correct anything misread.</p>{% endif %}
+      <button class="big">Share with Clinic for Verification</button>
+    </form>
+    {% elif r.stage == 'pending' and not r.reviewer_id %}
+    <p class="notice"><b>Shared with the clinic</b> on {{ r.shared_at|when }}. Waiting for a nurse or doctor to verify it.</p>
+    {% endif %}
+  {% endif %}
+
+  {% set office = r.edited_at and not r.reviewer_id %}
+  {% if clinic or (user.role == 'admin' and not r.reviewer_id) %}
+    <form class="editor" method="post" data-loading="Saving…"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <p class="notice warn"><b>{{ "AI" if r.engine == "ai" else "Machine" }} draft. It can be wrong.</b> Check every field against the photo.</p>
+    <datalist id="drugs">{% for d in drugs %}<option value="{{ d.name }}">{{ d.generic }}</option>{% endfor %}</datalist>
+    {% for n in range(items|length + 2) %}{% set i = items[n] if n < items|length else {} %}{% set o = original.get(i.origin) if i else none %}{% set ai = original.get(i.origin) if i else none %}
+    {% if n < items|length or n == items|length %}
+    <fieldset><legend>{% if i %}Medicine {{ n + 1 }}{% else %}Add a medicine{% endif %}{% if ai and ai.confidence %} · match {{ ai.confidence }}/100{% endif %}</legend>
+      <input type="hidden" name="origin" value="{{ i.origin if i and i.origin is not none else '' }}">
+      {% if ai %}{% for w in ai.warnings %}<p class="alert">⚠ {{ w }}</p>{% endfor %}{% endif %}
+      {% set more = [('form','Form'), ('route','Where / how to use'), ('timing','When'), ('quantity','Total to get'), ('instructions','Other directions')] %}
+      {% set shown = namespace(open=false) %}{% for field, label in more %}{% if i and (i.get(field) or (o and i.get(field, '') != o.get(field, ''))) %}{% set shown.open = true %}{% endif %}{% endfor %}
+      <div class="two">
+      {% for field, label in [('medicine','Name'), ('dosage','Strength'), ('amount','How much each time'), ('frequency','How often'), ('duration','For how long')] %}
+        {% set changed = i and (not o or i.get(field, '') != o.get(field, '')) %}
+        <label{% if changed %} class="changed"{% endif %}>{{ label }}{% if changed %} <em>edited</em>{% endif %}<input name="{{ field }}" value="{{ i.get(field, '') }}"{% if field == 'medicine' %} list="drugs"{% endif %}>{% if changed and o %}<small>AI read: {{ o.get(field) or 'blank' }}</small>{% endif %}</label>
+      {% endfor %}
+      </div>
+      <details class="fold"{% if shown.open %} open{% endif %}><summary>More details</summary><div class="two">
+      {% for field, label in more %}
+        {% set changed = i and (not o or i.get(field, '') != o.get(field, '')) %}
+        <label{% if changed %} class="changed"{% endif %}>{{ label }}{% if changed %} <em>edited</em>{% endif %}<input name="{{ field }}" value="{{ i.get(field, '') }}"{% if field == 'medicine' %} list="drugs"{% endif %}>{% if changed and o %}<small>AI read: {{ o.get(field) or 'blank' }}</small>{% endif %}</label>
+      {% endfor %}
+      </div></details>
+      {% if i %}<p class="muted"><b>Patient reads:</b> {{ how_to_take(i) or 'The directions could not be read.' }}</p>{% endif %}
+      {% if i and i.written %}<p class="muted">Written on the photo, as the AI read it: {{ i.written }}</p>{% endif %}
+    </fieldset>
+    {% endif %}{% endfor %}
+    <div class="card">
+      {% if clinic %}<details><summary>Accuracy study and raw text</summary>
+        <label>Exact transcription typed from the photo (optional) <textarea name="truth" rows="3">{{ r.truth or '' }}</textarea></label>
+        <pre>{{ r.raw_text or '(nothing was read)' }}</pre></details>
+      <p class="muted">Completed releases the medicines above to the patient as checked by you.</p>
+      <div class="actionbar">
+        <button name="action" value="complete" class="seg completed current">✓ Completed</button>
+        <button name="action" value="pending" class="secondary">Pending</button>
+        <button name="action" value="wrong" class="secondary danger">Wrong Prescription</button>
+      </div>
+      {% else %}
+      <details><summary>All text the AI read</summary><pre>{{ r.raw_text or '(nothing was read)' }}</pre></details>
+      <p class="muted">The patient sees your correction at once.</p>
+      <button name="action" value="correct" class="big">Save correction</button>
+      {% endif %}
+    </div>
+    </form>
+
+  {% elif r.status == 'verified' and r.stage == 'completed' %}
+    <p class="notice good">Checked{% if r.edited_at %} and corrected{% endif %} by {{ r.reviewer }} on {{ r.reviewed|when }}.</p>
+    {% if not items %}<p class="card">No medicines are listed. Ask the clinic about this prescription.</p>{% endif %}
+    {% for i in items %}{{ medicine_card(i) }}{% endfor %}
+    {% if r.note %}<div class="card"><h2>Clinic feedback</h2><p class="pre">{{ r.note }}</p></div>{% endif %}
+
+  {% elif staff %}
+    <p class="notice">A nurse or doctor has already reviewed this, so only they can change the medicines.</p>
+    {% for i in items %}{{ medicine_card(i) }}{% else %}<p class="card">No medicines listed.</p>{% endfor %}
+    {% if r.note %}<div class="card"><h2>Feedback</h2><p class="pre">{{ r.note }}</p></div>{% endif %}
+
+  {% elif r.stage == 'wrong' %}
+    {% if r.note and r.note[:500] != r.stage_note %}<div class="card"><h2>Clinic feedback</h2><p class="pre">{{ r.note }}</p></div>{% endif %}
+    <p><a class="button" href="{{ url_for('prescriptions') }}">Upload a new photo</a></p>
+  {% elif r.reviewer_id %}
+    <p class="notice">A clinician is revising this reading. You will see it once it is completed.</p>
+  {% elif office or (r.engine == 'ai' and (draft or r.raw_text)) %}
+    {# shown at once, always labelled as unchecked; what the AI could not read is not shown as a guess #}
+    {% if too_unclear and not office %}
+    <p class="notice bad"><b>Too hard to read.</b> The AI could not clearly read {{ hard }} of the {{ draft|length }} medicines, so it is not showing any of them. Do not take any medicine based on a guess. {% if r.shared_at %}The clinic has your photo and will read it.{% else %}Press <b>Share with Clinic for Verification</b> so a nurse or doctor can read it.{% endif %}</p>
+    {% else %}
+    <p class="notice warn"><b>{{ 'Corrected by the clinic office.' if office else 'Read by AI.' }} Not yet checked by a nurse or doctor.</b> {{ 'It can still be wrong.' if office else 'AI can misread handwriting.' }} Confirm the name and dose with your doctor or a pharmacist before taking any medicine.</p>
+    {% for i in (items if office else draft) %}{% if not office and unreadable(i) %}<div class="card medicine"><h2>A medicine that could not be read</h2><p class="alert">⚠ The AI could not read this one clearly, so it is not showing a guess. Do not take it until the clinic or a pharmacist has read it.{% if not r.shared_at %} Press <b>Share with Clinic for Verification</b>.{% endif %}</p></div>
+    {% else %}{{ medicine_card(i, true) }}{% endif %}
+    {% else %}<p class="card">No medicine could be picked out. Ask the clinic about this photo.</p>{% endfor %}
+    {% endif %}
+    {% if r.note %}<div class="card"><h2>Note from the clinic</h2><p class="pre">{{ r.note }}</p></div>{% endif %}
+  {% elif r.stage == 'completed' %}
+    <p class="card">No medicines are listed for this prescription. Ask your prescriber or a pharmacist.</p>
+  {% else %}
+    <section class="card empty"><h2>No reading yet</h2>
+      <p>{% if r.shared_at %}The clinic has your photo.{% else %}You can share the photo with the clinic.{% endif %} Do not take any medicine based on a guess.</p>
+      {% if ai_status().ok %}<form method="post" data-loading="Reading your photo…"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button name="action" value="reread" class="secondary">↻ Try again</button></form>{% endif %}
+    </section>
+  {% endif %}
+
+  {% if user.role == 'admin' %}
+    {{ status_card('prescription', r, user, csrf_token(), stage_choices('prescription', user.role), progress(r)) }}
+    {% endif %}
+    {% if staff %}
+    {% if revisions %}<section class="card"><h2>Revision history</h2><ol class="timeline">
+      {% for v in revisions %}<li><b>{{ {'correct':'Corrected by office','complete':'Completed','pending':'Saved as pending','wrong':'Marked wrong prescription','save':'Edited','verify':'Verified','return':'Returned'}[v.action] }}</b> by {{ v.editor }} <span class="muted">{{ v.created|when }}</span>
+        {% set changes = v.changes|fromjson %}{% if changes %}<ul>{% for c in changes %}<li>{{ c }}</li>{% endfor %}</ul>{% endif %}</li>{% endfor %}
+    </ol></section>{% endif %}
+  {% endif %}
+{% endif %}
+</div></div>
+{% endblock %}

@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block title %}Usability survey{% endblock %}
+{% block body %}
+<h1>System Usability Scale</h1><p>1 = strongly disagree, 5 = strongly agree.</p>
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+{% for s in questions %}{% set n = loop.index0 %}<fieldset class="scale"><legend>{{ loop.index }}. {{ s }}</legend>
+{% for v in range(1,6) %}<label class="check"><input type="radio" name="q{{ n }}" value="{{ v }}" required> {{ v }}</label>{% endfor %}</fieldset>{% endfor %}
+<button>Submit</button></form>
+{% endblock %}

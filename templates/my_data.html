@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% block title %}My data{% endblock %}
+{% block body %}
+<h1>My data</h1>
+{% if not can %}<p class="card">Clinic team accounts are managed by the administrator. Ask them if you need a copy of your information or want it removed.</p>
+{% else %}
+<p class="muted">Under the Data Privacy Act (RA 10173) you may have a copy of your information, and you may ask for it to be erased.</p>
+<section class="card"><h2>Download a copy</h2>
+<p>You get one zip file with a readable list of your profile, consultations, laboratory results, prescriptions, certificates, visits and chats, and the files and photo you uploaded. Passwords and sign-in keys are never included.</p>
+<form method="post" action="{{ url_for('my_data_download') }}" data-download data-loading="Preparing your file…"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<label>Your password <input type="password" name="password" required autocomplete="current-password"></label>
+<button>Download my data</button></form></section>
+<section class="card danger"><h2>Erase my account</h2>
+<p><b>This cannot be undone.</b> Your account is closed at once and you are signed out. These are deleted for good: your name, contact details, photo, health profile, uploaded laboratory results and prescription photos, chats and notifications.</p>
+<p>The clinic must keep its own medical records: {{ kept }}. They stay without your name, under “Erased account”, until the retention period ends, and are then deleted.</p>
+<form method="post" action="{{ url_for('my_data_erase') }}" data-loading="Erasing…" data-confirm="Erase your account and personal data? This cannot be undone."><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<label>Your password <input type="password" name="password" required autocomplete="current-password"></label>
+<label>Type {{ ask }} to confirm <input name="phrase" required autocomplete="off" autocapitalize="characters" maxlength="10"></label>
+<label class="check"><input type="checkbox" name="sure" value="1"> I understand that my account and personal data will be erased.</label>
+<button class="danger">Erase my account</button></form></section>
+{% endif %}
+{% endblock %}

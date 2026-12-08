@@ -1,0 +1,32 @@
+{% extends "base.html" %}{% block title %}{{ m.name }}{% endblock %}
+{% block body %}
+<div class="page-head"><div><h1>{{ m.name }}</h1><p class="muted"><a href="{{ url_for('medicines') }}">All medicines</a></p></div></div>
+<section class="tiles three"><div class="tile stat"><b>{{ m.stock }}</b>{{ m.unit }} in stock</div>
+<div class="tile stat {{ 'wrong' if state == 'out' else 'pending' if state == 'low' else 'completed' }}"><b>{{ 'Finished' if state == 'out' else 'Low' if state == 'low' else 'Enough' }}</b>Warns at {{ m.low_at }} or fewer</div>
+<div class="tile stat"><b>{{ 'In use' if m.active else 'Retired' }}</b>{{ 'Can be given' if m.active else 'Cannot be given' }}</div></section>
+<div class="split">
+<form class="card" method="post" data-loading="Saving…"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><h2>Details</h2>
+<label>Name <input name="name" maxlength="80" required value="{{ m.name }}"></label>
+<label>Counted in <input name="unit" maxlength="20" value="{{ m.unit }}"></label>
+<label>Warn me at or below <input name="low_at" inputmode="numeric" maxlength="7" required value="{{ m.low_at }}"></label>
+<button>Save</button></form>
+<div>
+<form class="card" method="post" action="{{ url_for('medicines') }}" data-loading="Saving…"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ m.id }}"><h2>Add stock</h2>
+<label>How many <input name="qty" inputmode="numeric" maxlength="7" required autocomplete="off"></label>
+<label>Note (optional) <input name="reason" maxlength="200" placeholder="e.g. delivery from the supplier"></label>
+<button name="action" value="restock">Add stock</button></form>
+<form class="card" method="post" action="{{ url_for('medicines') }}" data-loading="Saving…"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ m.id }}"><h2>Correct the count</h2>
+<label>Number really on the shelf <input name="count" inputmode="numeric" maxlength="7" required autocomplete="off"></label>
+<label>Why does it change? <input name="reason" maxlength="200" required placeholder="e.g. counted the shelf"></label>
+<button class="secondary" name="action" value="correct">Correct the count</button></form>
+<form class="card" method="post" action="{{ url_for('medicines') }}" data-loading="Saving…"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ m.id }}"><h2>{{ 'Retire' if m.active else 'Use again' }}</h2>
+<p class="muted">{{ 'A retired medicine stays in the records but cannot be given any more.' if m.active else 'It will show in the lists again.' }}</p>
+<button class="secondary" name="action" value="retire">{{ 'Retire this medicine' if m.active else 'Put back in use' }}</button></form>
+</div></div>
+<h2>Stock history</h2>
+<table><tr><th>When</th><th>Change</th><th>Why</th><th>By</th></tr>
+{% for s in moves %}<tr><td data-label="When">{{ s.created|when }}</td><td data-label="Change"><b>{{ '+' if s.delta > 0 }}{{ s.delta }}</b></td><td data-label="Why">{{ s.reason or '—' }}</td><td data-label="By">{{ s.by_name or '—' }}</td></tr>{% else %}<tr><td colspan="4">Nothing yet.</td></tr>{% endfor %}</table>
+<h2>Given to patients</h2>
+<table><tr><th>When</th><th>How many</th><th>Consultation</th><th>By</th></tr>
+{% for d in gave %}<tr><td data-label="When">{{ d.created|when }}</td><td data-label="How many">{{ d.qty }}</td><td data-label="Consultation"><a href="{{ url_for('consultation', vid=d.visit_id) }}">#{{ d.visit_id }}</a></td><td data-label="By">{{ d.by_name or '—' }}</td></tr>{% else %}<tr><td colspan="4">Not given to anyone yet.</td></tr>{% endfor %}</table>
+{% endblock %}

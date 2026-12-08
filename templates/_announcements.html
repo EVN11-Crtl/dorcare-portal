@@ -1,0 +1,3 @@
+{% macro strip(items) %}{% if items %}<section class="announce" aria-label="Announcements">
+{% for a in items %}<article class="notice{{ ' good' if a.pinned }}"><h2>{{ a.title }}</h2><p class="pre">{{ a.body|truncate(260, True, '…') }}</p>{% if a.body|length > 260 %}<p><a href="{{ url_for('announcements') }}">Read all</a></p>{% endif %}</article>
+{% endfor %}<p class="muted"><a href="{{ url_for('announcements') }}">All announcements</a></p></section>{% endif %}{% endmacro %}

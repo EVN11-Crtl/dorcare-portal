@@ -1,0 +1,50 @@
+{% extends "base.html" %}{% from "_ui.html" import unopened %}{% block title %}Health Chat{% endblock %}
+{% block body %}
+{% set mine = not c or c.user_id == user.id %}
+{% set open = not c or c.status != 'closed' %}
+<div class="page-head chat-head"><div>
+  <h1>Health Chat{% if c and (not mine or not open) %} #{{ c.id }}{% endif %}
+  {% if c and c.status == 'requested' %}<span class="tag pending">waiting for a doctor</span>{% elif c and c.status == 'doctor' %}<span class="tag completed">with the clinic</span>{% elif c and c.status == 'closed' %}<span class="tag private">ended</span>{% endif %}</h1>
+  {% if not mine %}<p class="muted"><a href="{{ url_for('person', uid=c.user_id) }}">{{ c.patient }}</a> · ID {{ c.id_number }}</p>{% endif %}
+</div>
+{% if mine and user.role not in CLINIC and user.role != 'admin' %}
+<details class="more">
+  <summary aria-label="Chat options" title="Chat options"><span aria-hidden="true">⋯</span></summary>
+  <div class="more-list">
+    <form method="post" action="{{ url_for('chat_end', rid=c.id) if c else '' }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button{% if not c or not open %} disabled{% endif %}>End Chat</button></form>
+    <form method="post" action="{{ url_for('chat_new', rid=c.id) if c else '' }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button{% if not c %} disabled{% endif %}>Request New Chat</button></form>
+  </div>
+</details>
+{% endif %}
+</div>
+
+{% if mine and open %}<p class="notice">{% if c and c.status != 'ai' %}You are talking to the clinic now. Replies can take a while. <b>Emergency? Call 911.</b>{% else %}The AI assistant is <b>not a doctor</b>.{% endif %}</p>{% endif %}
+
+<section class="card chat" aria-label="Conversation"{% if c and open %} data-chat="{{ url_for('chat_updates', rid=c.id) }}" data-status="{{ c.status }}" data-pending="{{ 1 if c.ai_pending else 0 }}" data-last="{{ messages[-1].id if messages else 0 }}"{% endif %}>
+  <div class="messages" role="log" aria-live="polite">
+    {% for m in messages %}<div class="msg {{ m.sender }}{% if m.mine %} mine{% endif %}">{% if m.who %}<small>{{ m.who }} · {{ m.time }}</small>{% endif %}<p>{{ m.body }}</p>{% if m.source %}<a href="{{ m.source }}" target="_blank" rel="noopener noreferrer">Source: {{ 'WHO' if 'who.int' in m.source else 'NHS (UK)' }}</a>{% endif %}</div>
+    {% else %}<p class="muted center">Tell us what you feel, for example: “Labad akong ulo” or “I have had a cough for two days”.</p>{% endfor %}
+  </div>
+  {% if c and c.ai_pending %}<p class="typing muted"><span class="spinner"></span> The AI is writing…</p>{% else %}<p class="typing muted" hidden><span class="spinner"></span> The AI is writing…</p>{% endif %}
+
+  {% if open and (mine or can_reply) %}
+  <form class="composer" method="post" data-quiet action="{{ url_for('chat_send') if mine else url_for('chat_reply', rid=c.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label class="sr-only" for="body">Your message</label>
+    <textarea id="body" name="body" rows="2" maxlength="{{ limit }}" required placeholder="{{ 'Type your message…' if mine else 'Reply to the patient…' }}"></textarea>
+    <button>Send</button>
+  </form>
+  {% endif %}
+</section>
+
+{% if open and (mine or can_reply) %}
+<div class="actions">
+  {% if mine and (not c or c.status == 'ai') %}<form method="post" action="{{ url_for('chat_request') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="request">Request a Doctor</button></form>{% endif %}
+  {% if c and not mine %}<form method="post" action="{{ url_for('chat_end', rid=c.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="secondary">End chat</button></form>{% endif %}
+</div>
+{% if mine and (not c or c.status == 'ai') %}<p class="muted">Requesting a doctor lets the clinic read this whole conversation.</p>{% endif %}
+{% elif mine %}<p><a class="button" href="{{ url_for('health_chat') }}">Go to Health Chat</a></p>
+{% endif %}
+
+{% if mine and open and past %}<h2>Earlier chats</h2>
+<ul class="notes">{% set seen = marks() %}{% for p in past %}<li><a href="{{ url_for('chat_view', rid=p.id) }}">{{ unopened(seen.get(('chat', p.id))) }}<span>Health Chat #{{ p.id }}</span><small class="muted">{{ p.created|when }}</small></a></li>{% endfor %}</ul>{% endif %}
+{% endblock %}

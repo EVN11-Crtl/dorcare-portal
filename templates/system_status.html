@@ -1,0 +1,22 @@
+{% extends "base.html" %}{% block title %}System status{% endblock %}
+{% block body %}
+<h1>System status</h1>
+<p class="muted">{% if worst == 'ok' %}Everything important is working.{% elif worst == 'warn' %}Working, with {{ rows|selectattr('level', 'equalto', 'warn')|list|length }} thing{{ '' if rows|selectattr('level', 'equalto', 'warn')|list|length == 1 else 's' }} to look at.{% else %}Something needs attention now.{% endif %}
+{% if scheduled %}Backups and clean-up run by themselves.{% else %}Automatic backups are off on this run. Press Back up now, or run <code>flask --app app backup</code> every day.{% endif %}</p>
+<div class="alerts">
+{% for r in rows %}<article class="alert-card {{ {'bad': 'high', 'warn': 'warn', 'ok': 'info', 'info': 'info'}[r.level] }}">
+<span class="tag {{ {'bad': 'rejected', 'warn': 'pending', 'ok': 'verified', 'info': 'completed'}[r.level] }}">{{ {'bad': 'Act now', 'warn': 'Check', 'ok': 'Good', 'info': 'Note'}[r.level] }}</span>
+<div><h3>{{ r.title }}</h3><p>{{ r.detail }}</p>
+{% if r.fix == 'backup' %}<div class="actions">
+<form method="post" action="{{ url_for('status_backup') }}" data-loading="Backing up…"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="small">Back up now</button></form></div>
+<details><summary>Download the newest backup</summary>
+<form method="post" action="{{ url_for('status_download') }}" data-download data-loading="Preparing…"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<p class="muted">It holds health records. Keep the file private.</p>
+<label>Your admin password <input type="password" name="password" required autocomplete="current-password"></label>
+<button class="secondary small">Download</button></form></details>
+{% elif r.fix == 'clean' %}<div class="actions">
+<form method="post" action="{{ url_for('status_clean') }}" data-loading="Cleaning…" data-confirm="Remove the uploaded files that no record uses? Files newer than a week are kept."><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="secondary small">Clean up unused files</button></form></div>
+{% elif r.fix == 'ai' %}<p><a href="{{ url_for('ai_test') }}">Open the AI reader page</a></p>{% endif %}
+</div></article>{% endfor %}
+</div>
+{% endblock %}

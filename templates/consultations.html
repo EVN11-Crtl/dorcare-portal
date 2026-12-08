@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% from "_ui.html" import pager %}{% block title %}{{ 'My consultations' if mine else 'Consultations' }}{% endblock %}
+{% block body %}
+<div class="page-head"><div><h1>{{ 'My consultations' if mine else 'Consultations' }}</h1>{% if mine %}<p class="muted">What the clinic wrote down at your visits.</p>{% endif %}</div>
+{% if user.role in ['doctor', 'nurse'] %}<div class="actions"><a class="button" href="{{ url_for('consultation_pick') }}">New consultation</a></div>{% endif %}</div>
+{% if not mine %}<form class="card filters" method="get">
+  <label>Search <input name="q" value="{{ filters.get('q', '') }}" placeholder="Patient, ID, complaint or diagnosis" maxlength="100"></label>
+  <label>From <input type="date" name="start" value="{{ filters.get('start', '') }}"></label>
+  <label>To <input type="date" name="end" value="{{ filters.get('end', '') }}"></label>
+  <div class="actions"><button>Filter</button><a class="button secondary" href="{{ url_for('consultations') }}">Clear</a>{% if user.role in ['admin', 'doctor'] %}<a class="button secondary" data-download href="{{ url_for('consultations', format='csv', **keep) }}">CSV</a>{% endif %}</div>
+</form>{% endif %}
+<table><tr><th>Visit</th>{% if not mine %}<th>Patient</th>{% endif %}<th>Complaint</th><th>Diagnosis</th><th>Medicines</th></tr>
+{% for r in rows %}<tr><td data-label="Visit"><div><a href="{{ url_for('consultation', vid=r.id) }}">#{{ r.id }}</a><span class="sub muted">{{ r.visited|when }}</span></div></td>{% if not mine %}<td data-label="Patient">{{ r.patient }}<span class="sub muted">ID {{ r.id_number }}</span></td>{% endif %}<td data-label="Complaint">{{ r.complaint }}</td><td data-label="Diagnosis">{{ r.diagnosis or '—' }}</td><td data-label="Medicines">{{ r.given or '—' }}</td></tr>
+{% else %}<tr><td colspan="{{ 4 if mine else 5 }}">{{ 'No consultations yet.' if mine or not filters else 'Nothing matches.' }}</td></tr>{% endfor %}</table>
+{{ pager('consultations', paging, keep) }}
+{% endblock %}

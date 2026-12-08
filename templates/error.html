@@ -1,0 +1,2 @@
+{% extends "base.html" %}{% block title %}Problem{% endblock %}
+{% block body %}<section class="card narrow"><h1>{{ e.code }} · {{ e.name }}</h1><p>{{ e.description }}</p><p><a href="{{ url_for('home') }}">Back to home</a></p></section>{% endblock %}

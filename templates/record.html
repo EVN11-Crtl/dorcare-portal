@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% from "_ui.html" import icon %}{% block title %}{{ 'My health record' if own else 'Health record' }}{% endblock %}
+{% block body %}
+<div class="page-head"><div><h1>{{ 'My health record' if own else p.name }}</h1>
+<p class="muted">{{ p.role|title }} · ID {{ p.id_number }}{% if p.course %} · {{ p.course }}{% endif %}{% if not own %} · <a href="{{ url_for('person', uid=p.id) }}">Back to the person's page</a>{% endif %}</p></div>
+<div class="actions"><button type="button" class="secondary" data-print>Print or save as PDF</button></div></div>
+
+{% if p.allergies %}<p class="notice"><strong>Allergies:</strong> {{ p.allergies }}</p>{% else %}<p class="card quiet"><strong>Allergies:</strong> none recorded</p>{% endif %}
+
+<section class="card"><h2>At a glance</h2>
+<dl class="stack">
+  <dt>Blood type</dt><dd>{{ p.blood_type or '—' }}</dd>
+  <dt>Birth date</dt><dd>{{ p.birthdate or '—' }}{% if p.sex %} · {{ p.sex }}{% endif %}</dd>
+  <dt>Emergency contact</dt><dd>{{ p.emergency_name or '—' }} {{ p.emergency_phone }}</dd>
+  <dt>Last consultation</dt><dd>{% if s.last %}{{ s.last.visited|when }}{% if s.last.diagnosis %} · {{ s.last.diagnosis }}{% endif %}{% else %}none yet{% endif %}</dd>
+  <dt>Next follow-up</dt><dd>{{ s.back or 'none planned' }}</dd>
+  <dt>Latest measurements</dt><dd>{% if s.vitals %}{% set v = s.vitals %}{% if v.bp_sys %}BP {{ v.bp_sys }}/{{ v.bp_dia }} · {% endif %}{% if v.temp %}{{ v.temp }} °C · {% endif %}{% if v.pulse %}pulse {{ v.pulse }} · {% endif %}{% if v.spo2 %}O₂ {{ v.spo2 }}% · {% endif %}{% if v.weight %}{{ v.weight }} kg{% endif %}{% if s.bmi %} · BMI {{ s.bmi }}{% endif %} <span class="muted">({{ v.visited|when }})</span>{% else %}none yet{% endif %}</dd>
+  <dt>Totals</dt><dd>{{ s.counts.visits }} consultation{{ '' if s.counts.visits == 1 else 's' }} · {{ s.counts.erx }} active e-Prescription{{ '' if s.counts.erx == 1 else 's' }}</dd>
+</dl></section>
+
+<h2>Timeline</h2>
+{% for e in events %}<article class="card timeline-item">
+  <div class="card-head"><h3>{{ icon(e.icon) }} {{ e.kind }}{% if e.title %}: {{ e.title }}{% endif %}</h3>{% if e.tag %}<span class="tag {{ {'cancelled': 'revoked'}.get(e.tag, e.tag) }}">{{ e.tag|title }}</span>{% endif %}</div>
+  <p class="muted">{{ e.when|when }}{% if e.detail %} · {{ e.detail }}{% endif %}</p>
+  {% if e.url %}<p class="noprint"><a href="{{ url_for(e.url[0], **e.url[1]) }}">Open</a></p>{% endif %}
+</article>
+{% else %}<p class="card quiet">Nothing is recorded yet. Consultations, prescriptions, certificates and laboratory results will appear here.</p>{% endfor %}
+{% endblock %}

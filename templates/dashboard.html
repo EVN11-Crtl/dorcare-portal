@@ -1,0 +1,28 @@
+{% extends "base.html" %}{% from "_ui.html" import icon, badge, unopened %}{% from "_announcements.html" import strip %}{% from "_alerts.html" import card %}{% block title %}Dashboard{% endblock %}
+{% block body %}
+<div class="page-head"><div><h1>{{ 'Admin dashboard' if user.role == 'admin' else 'Clinic dashboard' }}</h1><p class="muted">Hello, {{ user.name }}</p></div>
+<div class="actions">{% if user.role in ['doctor', 'nurse'] %}<a class="button" href="{{ url_for('consultation_pick') }}">{{ icon('pulse') }} New consultation</a> {% endif %}{% if user.role in ['admin', 'doctor'] %}<a class="button" href="{{ url_for('erx_pick') }}">{{ icon('pen') }} Create Prescription</a> {% endif %}<a class="button secondary" href="{{ url_for('scan') }}">{{ icon('qr') }} Scan ID</a></div></div>
+{% set ai = ai_status() %}
+{% if not ai.ok %}<p class="notice warn">{{ ai.message }} <a href="{{ url_for('ai_test') }}">Open the AI reader page</a></p>{% endif %}
+{% if d.requests %}<p class="notice warn">{{ unopened(waiting_counts()['chat']) }}<b>{{ d.requests }} waiting for a doctor.</b> <a href="{{ url_for('doctor_requests') }}">Open Doctor Requests</a></p>{% endif %}
+{{ strip(home_announcements()) }}
+{% if d.alerts['items'] %}<section class="alerts" aria-label="Alerts"><div class="card-head"><h2>Needs attention{% if d.alerts.serious %} <b class="count">{{ d.alerts.serious }}</b>{% endif %}</h2>{% if user.role == 'admin' %}<a class="button secondary small" href="{{ url_for('alerts_page') }}">All alerts</a>{% endif %}</div>
+{% for a in d.alerts['items'] %}{{ card(a) }}{% endfor %}{% if d.alerts.more and user.role == 'admin' %}<p class="muted"><a href="{{ url_for('alerts_page') }}">{{ d.alerts.more }} more</a></p>{% endif %}</section>{% endif %}
+{% set seen = marks() %}
+{% for c in d.categories %}{% set detail = {'prescription':'prescription','lab':'lab','certificate':'cert'}[c.kind] %}
+<section class="category" aria-label="{{ kind_name(c.kind) }}">
+<div class="card-head"><h2><span class="chip {{ {'prescription':'rx','lab':'lab','certificate':'certificate'}[c.kind] }}">{{ icon({'prescription':'scan','lab':'flask','certificate':'cert'}[c.kind]) }}</span>{{ kind_name(c.kind) }} {{ unopened(waiting_counts()[c.kind]) }}</h2><a class="button secondary small" href="{{ url_for('submissions', kind=c.kind) }}">Open {{ kind_name(c.kind) }} tab</a></div>
+<div class="tiles three">
+  {% for s in STAGES %}<a class="tile stat {{ s }}" href="{{ url_for('submissions', kind=c.kind, stage=s) }}"><b>{{ c.stages[s] }}</b>{{ stage_label(c.kind, s) }}</a>{% endfor %}
+</div>
+{% if c.queue %}<table class="records"><tr><th>Waiting longest</th><th>Person</th><th>Sent</th><th></th></tr>
+{% for r in c.queue %}{% set mark = seen.get((r.kind, r.id)) %}<tr{% if mark %} class="unopened"{% endif %}><td data-label="Item"><div>{{ unopened(mark) }}<b>{{ kind_name(r.kind) }} #{{ r.id }}</b></div></td><td data-label="Person">{{ r.name }}</td><td data-label="Sent">{{ r.created|when }}</td><td data-label="Action"><a class="button small" href="{{ url_for(detail, rid=r.id) }}">Review</a></td></tr>
+{% endfor %}</table>{% else %}<p class="quiet-line">Nothing is waiting.</p>{% endif %}
+</section>
+{% endfor %}
+<p class="muted">{{ d.today }} clinic visit(s) today · {{ d.inside }} not timed out · {{ d.people }} active users</p>
+<h2>Recent activity</h2>
+<table><tr><th>When</th><th>Who</th><th>What</th></tr>
+{% for r in d.activity %}<tr><td data-label="When">{{ r.created|when }}</td><td data-label="Who">{{ r.actor or 'Not signed in' }}</td><td data-label="What">{{ r.action|fullnames }}</td></tr>{% endfor %}</table>
+{% if user.role == 'admin' %}<p><a href="{{ url_for('activity') }}">Open the full activity log</a></p>{% endif %}
+{% endblock %}

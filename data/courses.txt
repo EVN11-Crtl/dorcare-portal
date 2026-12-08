@@ -1,0 +1,38 @@
+# Courses offered in the registration and account pages. One per line; [headings] group them.
+# Source: CHED Region XI list of recognized programs for DOrSU (all campuses),
+# https://ro11.ched.gov.ph/programs-per-hei/ , read 29 November 2026.
+# Political Science and Psychology are not on that list; they come from Wikipedia. Check with the Registrar.
+[Undergraduate]
+Bachelor of Agricultural Technology
+Bachelor of Arts in Political Science
+Bachelor of Early Childhood Education
+Bachelor of Elementary Education
+Bachelor of Industrial Technology Management
+Bachelor of Physical Education
+Bachelor of Science in Agribusiness Management
+Bachelor of Science in Agriculture
+Bachelor of Science in Biology
+Bachelor of Science in Business Administration
+Bachelor of Science in Civil Engineering
+Bachelor of Science in Criminology
+Bachelor of Science in Development Communication
+Bachelor of Science in Environmental Science
+Bachelor of Science in Hospitality Management
+Bachelor of Science in Information Technology
+Bachelor of Science in Mathematics
+Bachelor of Science in Nursing
+Bachelor of Science in Psychology
+Bachelor of Secondary Education
+Bachelor of Special Needs Education
+Bachelor of Technology and Livelihood Education
+[Graduate]
+Doctor of Education
+Doctor of Philosophy in Biology
+Doctor of Philosophy in Environmental Science
+Master in Business Administration
+Master in Public Administration
+Master in Science Teaching
+Master of Arts in Education
+Master of Science in Environmental Science
+[Other]
+Other course

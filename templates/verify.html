@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block title %}Verify certificate{% endblock %}
+{% block body %}
+<section class="card narrow verify {{ state if d else 'unknown' }}">
+<p class="seal"><img src="{{ url_for('static', filename='logo.png') }}" alt="">DOrSU Health Services Unit</p>
+{% if d %}
+<h1><span class="tag {{ state }}">{{ state }}</span> certificate</h1>
+<dl><dt>Number</dt><dd>{{ d.number }}</dd><dt>Issued to</dt><dd>{{ d.patient }}</dd><dt>Purpose</dt><dd>{{ d.purpose }}</dd>
+<dt>Issued</dt><dd>{{ d.issued }}</dd><dt>Valid until</dt><dd>{{ d.valid_until }}</dd><dt>Issued by</dt><dd>{{ d.doctor }}</dd><dt>Digital signature</dt><dd>{{ 'Yes' if d.get('signed', true) else 'No' }}</dd></dl>
+<p class="muted">Compare these details with the document you were given. Medical findings are not shown here.</p>
+{% else %}<h1>Not verified</h1><p>No genuine certificate matches this code. Contact the Health Services Unit.</p>{% endif %}
+</section>
+{% endblock %}

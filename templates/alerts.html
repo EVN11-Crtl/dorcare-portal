@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% from "_alerts.html" import card %}{% block title %}Alerts{% endblock %}
+{% block body %}
+<h1>Alerts</h1>
+<p class="muted">Things that may need your attention. This list is worked out from the activity log, the waiting lists, the medicine stock and the backups each time you open it.</p>
+{% for a in items %}{{ card(a) }}{% else %}<p class="notice good">All clear. Nothing needs attention right now.</p>{% endfor %}
+{% endblock %}

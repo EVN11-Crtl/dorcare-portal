@@ -1,0 +1,9 @@
+{% extends "base.html" %}{% block title %}Create Prescription{% endblock %}
+{% block body %}
+<h1>Create Prescription</h1>
+<p class="muted">First find the patient. It is valid as soon as you publish it, and the patient can download it.</p>
+<form class="card" method="get"><label>Patient name or ID number <input type="search" name="q" value="{{ search }}" maxlength="100" required autofocus></label><button>Find patient</button></form>
+{% if found is not none %}<table class="records"><tr><th>Patient</th><th>Details</th><th></th></tr>
+{% for p in found %}<tr><td data-label="Item"><div>{{ p.name }}</div></td><td data-label="Details">ID {{ p.id_number }} · {{ p.role|title }}{% if p.course %} · {{ p.course }}{% endif %}</td><td data-label="Action"><a class="button small" href="{{ url_for('erx_new', uid=p.id) }}">Choose</a></td></tr>
+{% else %}<tr><td colspan="3">No patient found.</td></tr>{% endfor %}</table>{% endif %}
+{% endblock %}

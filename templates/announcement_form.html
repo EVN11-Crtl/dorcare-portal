@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block title %}{{ 'Change announcement' if a else 'New announcement' }}{% endblock %}
+{% block body %}
+<h1>{{ 'Change announcement' if a else 'New announcement' }}</h1>
+<form class="card" method="post" data-loading="Saving…"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<label>Title <input name="title" maxlength="120" required value="{{ form.get('title', '') }}"{% if not a %} autofocus{% endif %}></label>
+<label>Message <textarea name="body" rows="6" maxlength="2000" required>{{ form.get('body', '') }}</textarea></label>
+<label>Who is it for <select name="audience">{% for k, text in audiences.items() %}<option value="{{ k }}"{% if form.get('audience', 'all') == k %} selected{% endif %}>{{ text }}</option>{% endfor %}</select></label>
+<label>Show until (optional) <input type="date" name="expires" min="{{ today_date() }}" value="{{ form.get('expires', '') }}"></label>
+<label class="check"><input type="checkbox" name="pinned" value="1"{% if form.get('pinned') %} checked{% endif %}> Keep it at the top</label>
+{% if not a %}<label class="check"><input type="checkbox" name="tell" value="1"{% if form.get('tell') %} checked{% endif %}> Also tell everyone it is for on the bell</label>{% endif %}
+<div class="actions"><button class="big">{{ 'Save' if a else 'Post announcement' }}</button><a class="button secondary" href="{{ url_for('announcements') }}">Cancel</a></div>
+</form>
+{% endblock %}

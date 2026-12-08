@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% from "_ui.html" import unopened, pager %}{% block title %}Medical Certificate{% endblock %}
+{% block body %}
+<h1>Medical Certificates</h1>
+{% if user.role not in CLINIC %}
+<form class="card" method="post" data-loading="Sending your request…"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<h2>Request a Medical Certificate</h2>
+<label>Purpose <small class="echo">For example: enrollment clearance, OJT or sports</small><input name="purpose" required></label>
+<label>Details <textarea name="details" rows="3"></textarea></label><button class="big">Request Medical Certificate</button></form>
+{% endif %}
+<table class="records"><tr><th>Medical Certificate</th>{% if user.role in CLINIC %}<th>Patient</th>{% endif %}<th>Requested</th><th>Status</th></tr>
+{% set seen = marks() %}{% for r in rows %}{% set mark = seen.get(('certificate', r.id)) %}<tr{% if mark %} class="unopened"{% endif %}><td data-label="Item"><div>{{ unopened(mark) }}<a href="{{ url_for('cert', rid=r.id) }}">Medical Certificate #{{ r.id }}</a><span class="muted sub">{{ r.purpose }}</span></div></td>{% if user.role in CLINIC %}<td data-label="Patient">{{ r.patient }}</td>{% endif %}<td data-label="Requested">{{ r.created|when }}</td><td data-label="Status">{% set s = progress(r) %}<span class="tag {{ s[0] }}">{{ s[1] }}</span></td></tr>
+{% else %}<tr><td colspan="4">No Medical Certificates yet.</td></tr>{% endfor %}</table>
+{{ pager('certs', paging) }}
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block title %}Activity log{% endblock %}
+{% block body %}
+<h1>Activity log</h1>
+<form class="card filters" method="get">
+  <label>Search <input name="q" value="{{ filters.q }}" placeholder="Person, ID or action"></label>
+  <label>Done by <select name="role"><option value="">Anyone</option>{% for k in ['admin','doctor','nurse','student','instructor','staff'] %}<option value="{{ k }}"{% if filters.role == k %} selected{% endif %}>{{ k|title }}</option>{% endfor %}</select></label>
+  <label>From <input type="date" name="start" value="{{ filters.start }}"></label>
+  <label>To <input type="date" name="end" value="{{ filters.end }}"></label>
+  <div class="actions"><button>Filter</button><a class="button secondary" href="{{ url_for('activity') }}">Clear</a><a class="button secondary" data-download href="{{ url_for('activity', format='csv', **filters) }}">CSV</a></div>
+</form>
+<p class="muted">{{ total }} entries · page {{ page }} of {{ pages }}</p>
+<table><tr><th>When</th><th>Done by</th><th>Action</th><th>About</th><th>Address</th></tr>
+{% for r in rows %}<tr><td data-label="When">{{ r.created|when }}</td><td data-label="Done by">{{ r.actor or 'Not signed in' }}{% if r.actor_role %}<br><span class="muted">{{ r.actor_role }}</span>{% endif %}</td><td data-label="Action">{{ r.action|fullnames }}</td><td data-label="About">{{ r.subject or '—' }}</td><td data-label="Address">{{ r.ip or '—' }}</td></tr>
+{% else %}<tr><td colspan="5">Nothing matches.</td></tr>{% endfor %}</table>
+<p class="pager">{% if page > 1 %}<a class="button secondary" href="{{ url_for('activity', page=page-1, **filters) }}">Previous</a>{% endif %}{% if page < pages %}<a class="button secondary" href="{{ url_for('activity', page=page+1, **filters) }}">Next</a>{% endif %}</p>
+{% endblock %}

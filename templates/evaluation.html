@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block title %}AI accuracy report{% endblock %}
+{% block body %}
+<div class="page-head"><div><h1>AI accuracy report</h1><p class="muted">How closely the AI reader matches what the doctor says the prescription really is.</p></div>
+{% if ocr.n %}<div class="actions"><a class="button secondary" href="{{ url_for('evaluation_export') }}">Download as spreadsheet (CSV)</a></div>{% endif %}</div>
+<div class="card"><h2>Recognition accuracy</h2>
+{% if ocr.n %}<p><strong>{{ ocr.n }}</strong> prescription{{ '' if ocr.n == 1 else 's' }} checked by a doctor{% if not ocr.enough %} <span class="tag pending">Too few to trust</span>{% endif %}</p>
+<dl class="stack">
+  <dt>Characters wrong (CER)</dt><dd>{{ '%.1f'|format(ocr.cer*100) }}% on average · {{ '%.1f'|format(ocr.cer_median*100) }}% in the middle case</dd>
+  <dt>Words wrong (WER)</dt><dd>{{ '%.1f'|format(ocr.wer*100) }}% on average</dd>
+  <dt>Close enough to be useful</dt><dd>{{ '%.0f'|format(ocr.good*100) }}% of readings were within 10% of the doctor's text</dd>
+</dl>
+<p class="notice {{ 'good' if ocr.enough else 'warn' }}">{{ ocr.verdict }}</p>
+{% for e in engines %}<p>{{ 'AI' if e.engine == 'ai' else 'On-device reader' }}: {{ e.n }} samples · CER {{ '%.1f'|format(e.cer*100) }}% · WER {{ '%.1f'|format(e.wer*100) }}%</p>{% endfor %}
+<p class="muted">0% is perfect. A sample is counted when the doctor types what the prescription really says in the “transcription” box while verifying it. Collect at least {{ enough }} for numbers you can quote.</p>
+{% else %}<p>No samples yet. When you verify a prescription, type what it really says in the transcription box. Every one adds a data point here. You need at least {{ enough }} to say anything reliable.</p>{% endif %}</div>
+<div class="card"><h2>Turnaround time</h2><table class="keep"><tr><th>Transaction</th><th>Completed</th><th>Mean hours</th></tr>
+{% for k, v in turn.items() %}<tr><td>{{ k }}</td><td>{{ v.n }}</td><td>{{ '%.2f'|format(v.h) if v.h is not none else '—' }}</td></tr>{% endfor %}</table></div>
+{% endblock %}

@@ -1,0 +1,12 @@
+{
+  "name": "DORSU Health Portal",
+  "short_name": "DORSU Health",
+  "description": "Davao Oriental State University Health Services Unit",
+  "display": "standalone",
+  "start_url": "/",
+  "background_color": "#0b6b52",
+  "theme_color": "#0b6b52",
+  "icons": [
+    { "src": "/static/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

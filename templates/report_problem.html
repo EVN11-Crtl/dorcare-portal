@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block title %}Report a problem{% endblock %}
+{% block body %}
+<section class="card narrow">
+  <h1>Report a problem</h1>
+  <p class="muted">Something not working, or hard to understand? Tell the administrator in a few words. Do not write passwords or medical details here.</p>
+  <form method="post" data-loading="Sending…"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <input type="hidden" name="from" value="{{ page }}">
+    {% if page %}<p class="muted">Page: <code>{{ page }}</code></p>{% endif %}
+    <label>What happened? <textarea name="note" rows="6" maxlength="1000" required>{{ note }}</textarea></label>
+    <button class="big">Send to the administrator</button>
+  </form>
+</section>
+{% endblock %}
