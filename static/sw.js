@@ -1,6 +1,6 @@
 // Makes the portal installable and shows a plain message when there is no connection.
 // Pages and records are NEVER stored on the device: only the offline notice and its look.
-const CACHE = "dorsu-offline-40";
+const CACHE = "dorsu-offline-41";
 const KEEP = ["/static/offline.html", "/static/style.css", "/static/logo.png"];
 
 self.addEventListener("install", event => {

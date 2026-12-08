@@ -646,3 +646,7 @@ header nav .navgroup{margin:10px 14px 2px;font-size:12px;font-weight:600;color:r
   .tag{border:1px solid #666!important;background:#fff!important;color:#000!important}
   .idimage,.erx-sheet,.cert-sheet,img{max-width:100%!important;filter:none!important}
 }
+
+/* the yellow count beside a heading sits on the heading's centre line, not below it */
+.alerts .card-head h2{display:flex;align-items:center;gap:8px}
+.alerts .card-head h2 .count{margin:0;vertical-align:baseline}
