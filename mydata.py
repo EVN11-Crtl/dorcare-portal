@@ -1,14 +1,3 @@
-"""A person's right over their own data (RA 10173): get a copy, and have it erased.
-
-Download: one zip with everything the portal holds about the person (a readable data.json, plus the files and
-photo they uploaded). Passwords, sign-in secrets and QR keys are never in it.
-
-Erase: the account is closed and the personal details, uploaded files, chats, notifications and device
-registrations are deleted for good. What the clinic must keep as its own medical records stays, under
-"Erased account" with no name or contact details: consultations, issued medical certificates and
-e-prescriptions, and clinic visit times. `flask purge-erased --years N` deletes those too once the
-retention period has passed. Doctors, nurses and administrators cannot be erased this way.
-"""
 import io
 import json
 import os
@@ -23,13 +12,12 @@ from werkzeug.security import generate_password_hash
 import clock
 
 ASK = "ERASE"
-SECRET = {"password", "totp_nonce", "totp_last", "totp_on", "recovery", "qr_token", "token", "seal"}  # never exported
+SECRET = {"password", "totp_nonce", "totp_last", "totp_on", "recovery", "qr_token", "token", "seal"}
 KEPT = ("consultations (visit notes, vital signs, medicines given), issued medical certificates and "
         "e-prescriptions, and the times you visited the clinic")
 
 
 def plain(row, drop=()):
-    """A database row as a dict a person can read: no secrets, no raw bytes."""
     return {k: row[k] for k in row.keys() if k not in SECRET and k not in drop
             and not isinstance(row[k], (bytes, bytearray, memoryview))}
 
@@ -51,7 +39,6 @@ def register(app, h):
         return clock.now().strftime("%Y-%m-%d %H:%M:%S")
 
     def copy_of(uid):
-        """(data, files): the JSON-ready record and [(name in the zip, path on disk)]."""
         files = []
 
         def rows(sql, *args, drop=()):
@@ -105,7 +92,7 @@ def register(app, h):
                 try:
                     z.write(path, name)
                 except OSError:
-                    pass  # a file lost from the disk is simply not in the copy
+                    pass
             photo = h.one("SELECT photo FROM users WHERE id=?", uid)["photo"]
             if photo:
                 photo = bytes(photo)
@@ -114,12 +101,11 @@ def register(app, h):
         return out
 
     def erase(uid):
-        """Close the account and delete the personal data. Returns the number of files removed."""
         conn = h.db()
         found = {t: [r["file"] for r in h.q(f"SELECT file FROM {t} WHERE user_id=?", uid) if r["file"]]
                  for t in ("labs", "prescriptions")}
         with conn:
-            for kind, table in (("lab", "labs"), ("prescription", "prescriptions")):  # staff alerts about them
+            for kind, table in (("lab", "labs"), ("prescription", "prescriptions")):
                 conn.execute(f"DELETE FROM notifications WHERE kind=? AND rid IN (SELECT id FROM {table} WHERE user_id=?)",
                              (kind, uid))
             conn.execute("DELETE FROM notifications WHERE kind='chat' AND rid IN (SELECT id FROM chats WHERE user_id=?)", (uid,))
@@ -146,7 +132,7 @@ def register(app, h):
                     os.remove(os.path.join(uploads, os.path.basename(name)))
                     removed += 1
                 except OSError:
-                    pass  # already gone
+                    pass
         return removed
 
     h.erase_account = erase
@@ -200,7 +186,6 @@ def register(app, h):
                   help="Delete the kept clinic records of erased accounts older than this many years.")
     @click.option("--dry-run", is_flag=True, help="Only count what would be deleted.")
     def purge_erased(years, dry_run):
-        """Finish erasing accounts whose retention period is over."""
         cutoff = (clock.now() - timedelta(days=365 * years)).strftime("%Y-%m-%d %H:%M:%S")
         old = h.q("SELECT id FROM users WHERE erased_at IS NOT NULL AND erased_at!='' AND erased_at<=?", cutoff)
         steps = ("DELETE FROM dispenses WHERE visit_id IN (SELECT id FROM visits WHERE user_id=?)",
@@ -217,7 +202,7 @@ def register(app, h):
                     for sql in steps:
                         conn.execute(sql, (r["id"],))
                 total += 1
-            except Exception as error:  # something still points at this account: leave it for next time
+            except Exception as error:
                 click.echo(f"Account {r['id']} kept: {type(error).__name__}")
         click.echo(f"{total} erased account(s) {'would be' if dry_run else 'were'} removed completely "
                    f"(erased {years} or more years ago).")

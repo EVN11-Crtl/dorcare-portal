@@ -1,9 +1,7 @@
-"""Values shared by app.py and the page modules."""
 PATIENT_ROLES = ("student", "instructor", "staff")
 CLINIC_ROLES = ("doctor", "nurse")
-DESK_ROLES = ("admin", "doctor", "nurse")  # may scan IDs and record attendance
+DESK_ROLES = ("admin", "doctor", "nurse")
 PER_PAGE = 50
-# only what the lists show: files, signatures and readings stay in the database until a record is opened
 LISTED = {"labs": "t.id, t.user_id, t.test_type, t.status, t.stage, t.stage_note, t.ai_state, t.created",
           "prescriptions": "t.id, t.user_id, '' AS draft, t.status, t.stage, t.stage_note, t.ai_state, "
                            "t.shared_at, t.created",

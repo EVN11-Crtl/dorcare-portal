@@ -1,4 +1,4 @@
-// Sends camera frames to the server until a clinic ID QR code is found.
+
 const video = document.getElementById("video");
 const start = document.getElementById("start");
 const state = document.getElementById("state");

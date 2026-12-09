@@ -1,10 +1,3 @@
-"""Why does the website not read with AI?  Put this file beside app.py, then run:
-
-    python diagnose.py                  (made-up sample)
-    python diagnose.py myphoto.jpg      (the photo that fails; sample or anonymised only)
-
-It never prints your API key.
-"""
 import os
 import sys
 

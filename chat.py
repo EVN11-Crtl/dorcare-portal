@@ -1,9 +1,3 @@
-"""Health Chat: an AI health assistant, with "Request a Doctor" to reach clinic staff.
-
-The AI is not a doctor. Messages that sound like an emergency are never sent to it: the patient
-gets a fixed message with where to go. Clinic staff see a conversation only after the patient
-asks for a doctor.
-"""
 import logging
 import re
 from concurrent.futures import ThreadPoolExecutor
@@ -18,12 +12,10 @@ import notify
 
 log = logging.getLogger("chat")
 MAX_LENGTH = 1000
-PER_HOUR = 40  # one free AI key is shared by everyone
-HISTORY = 10   # messages the AI is given as context
-REPLIERS = ("doctor", "nurse", "admin")  # each reply is labelled with who wrote it
+PER_HOUR = 40
+HISTORY = 10
+REPLIERS = ("doctor", "nurse", "admin")
 
-# Plain word matching, in English, Cebuano and Filipino. It errs on the side of warning
-# ("no chest pain" also matches) and it cannot catch every way of saying these things.
 SELF_HARM = re.compile(
     r"suicid|kill(ing)? myself|end(ing)? my life|(want|wanna|going) (to )?die|self.?harm|(hurt|cut)(ting)? myself|"
     r"mag.?hikog|mohikog|magpakamatay|magpaka.?matay|gusto (na )?(ko|kong|akong)( na)?( nga)? ?(ma)?matay|"
@@ -83,8 +75,6 @@ CREATE INDEX IF NOT EXISTS chat_messages_for ON chat_messages(chat_id, id);
 
 
 def recover(conn):
-    """Run at start-up, on either kind of database."""
-    # a reply cut off by a restart would otherwise leave the chat "typing" for ever
     for (cid,) in conn.execute("SELECT id FROM chats WHERE ai_pending=1").fetchall():
         conn.execute("INSERT INTO chat_messages(chat_id,sender,body,created) VALUES(?, 'system', ?, ?)",
                      (cid, "The reply was interrupted. Please send your message again.",
@@ -93,7 +83,6 @@ def recover(conn):
 
 
 class Assistant:
-    """Answers in the background, apart from the photo reader so neither waits for the other."""
 
     def __init__(self, connect, sync=False):
         self.connect, self.sync = connect, sync
@@ -117,14 +106,13 @@ class Assistant:
             prompt = PROMPT + ("\n\nREFERENCE:\n" + guide.reference(found) if found else "")
             try:
                 sender, body = "ai", ai_reader.converse(prompt, turns)
-                if guide.GIVES_MEDICINE.search(body):  # an instruction alone is not enough
+                if guide.GIVES_MEDICINE.search(body):
                     log.warning("Health Chat reply held back: it named a medicine or dose")
                     body = guide.NO_MEDICINE
             except Exception as error:
                 log.warning("Health Chat reply failed: %s", error)
                 sender, body = "system", "The AI could not answer just now. Try again, or press Request a Doctor."
             with con:
-                # if the patient asked for a doctor or ended the chat meanwhile, drop the reply
                 con.execute("INSERT INTO chat_messages(chat_id,sender,body,created) "
                             "SELECT id, ?, ?, ? FROM chats WHERE id=? AND status='ai' AND crisis=0",
                             (sender, body, clock.now().strftime("%Y-%m-%d %H:%M:%S"), cid))
@@ -150,7 +138,6 @@ def register(app, h, assistant):
               cid, sender, user_id, body, h.now(), source)
 
     def visible(cid):
-        """The owner always; clinic staff only once a doctor was asked for."""
         row = h.one("SELECT c.*, u.name patient, u.id_number FROM chats c JOIN users u ON u.id=c.user_id "
                     "WHERE c.id=?", cid)
         if not row:
@@ -175,7 +162,6 @@ def register(app, h, assistant):
         return out
 
     def tell(recipients, text, cid, new=False):
-        # one unopened notice per person and chat is enough; a long chat must not flood the bell
         waiting = {r["user_id"] for r in h.q("SELECT user_id FROM notifications WHERE kind='chat' AND rid=? "
                                               "AND opened_at IS NULL", cid)}
         notify.send(h, [u for u in recipients if u not in waiting], text, "chat", cid, new=new)
@@ -227,13 +213,12 @@ def register(app, h, assistant):
         if SELF_HARM.search(body):
             h.run("UPDATE chats SET crisis=1 WHERE id=?", cid)
         if urgent or (row["crisis"] and row["status"] == "ai"):
-            # after talk of self-harm the AI stays out of this chat
             say(cid, "alert", SELF_HARM_TEXT if SELF_HARM.search(body) or not urgent else URGENT_TEXT)
         if row["status"] != "ai":
             tell(notify.staff(h), f"New message in Health Chat #{cid} from {g.user['name']}", cid)
         elif not urgent and not row["crisis"]:
             shown = {r["source"] for r in h.q("SELECT source FROM chat_messages WHERE chat_id=? AND sender='guide'", cid)}
-            for found in guide.matching(body):  # fixed, sourced facts: shown even if the AI is off
+            for found in guide.matching(body):
                 if found["source"] not in shown:
                     say(cid, "guide", guide.card(found, body), source=found["source"])
             if ai_reader.status()["ok"]:
@@ -251,7 +236,6 @@ def register(app, h, assistant):
         if row["status"] == "ai" and not h.limits.allow(("doctor", g.user["id"]), 5, 3600):
             flash("You have asked for a doctor several times this hour. Please wait, or go to the clinic.")
             return redirect(url_for("health_chat"))
-        # the condition makes a double press ask only once
         if h.run("UPDATE chats SET status='requested', requested_at=? WHERE id=? AND status='ai'",
                  h.now(), cid).rowcount:
             say(cid, "system", "A doctor was requested. The clinic can now read this conversation. "
@@ -285,17 +269,17 @@ def register(app, h, assistant):
             h.log(row["user_id"], f"Health Chat #{rid} ended")
             if row["user_id"] != g.user["id"]:
                 tell([row["user_id"]], f"Health Chat #{rid} was ended by the clinic", rid)
-        return redirect(url_for("chat_view", rid=rid))  # the ended conversation stays on screen
+        return redirect(url_for("chat_view", rid=rid))
 
     @app.post("/chat/<int:rid>/new")
     @h.need(*h.patient_roles)
     def chat_new(rid):
-        row = visible(rid)  # patients only ever see their own
+        row = visible(rid)
         if h.run("UPDATE chats SET status='closed', ai_pending=0, closed_at=? WHERE id=? AND status!='closed'",
                  h.now(), rid).rowcount:
             h.log(row["user_id"], f"Health Chat #{rid} ended")
         flash("New chat. Your earlier conversations are listed under Earlier chats.")
-        return redirect(url_for("health_chat"))  # the next message creates it
+        return redirect(url_for("health_chat"))
 
     @app.route("/chat/<int:rid>/updates")
     @h.need()
@@ -303,7 +287,7 @@ def register(app, h, assistant):
         row = visible(rid)
         new = messages(rid, min(max(request.args.get("after", 0, type=int), 0), 2**62))
         if new:
-            notify.opened(h, "chat", rid)  # it is on this person's screen
+            notify.opened(h, "chat", rid)
         return {"messages": new, "status": row["status"], "pending": bool(row["ai_pending"])}
 
     @app.route("/doctor-requests")

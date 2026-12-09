@@ -1,9 +1,3 @@
-"""Two-factor sign-in for clinic staff and administrators: a 6-digit code from an authenticator app
-(Google Authenticator, Microsoft Authenticator and others; the standard is RFC 6238).
-
-The database holds only a random value per person. The code's secret is made from it together with
-secret.key, which stays on the server, so a copy of the database alone cannot produce codes.
-"""
 import base64
 import hashlib
 import hmac
@@ -19,8 +13,8 @@ from flask import abort, flash, g, redirect, render_template, request, send_file
 
 from certificates import qr_image
 
-STEP, WAIT = 30, 600  # a code lasts 30 seconds; the second sign-in step must be finished within 10 minutes
-ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"  # no look-alikes
+STEP, WAIT = 30, 600
+ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
 
 
 def secret_for(key, uid, nonce):
@@ -35,8 +29,6 @@ def code_at(secret, step):
 
 
 def matching_step(secret, code, after=0, now=None):
-    """The time step this code belongs to (one early or late is allowed), or None.
-    Steps up to `after` were used already."""
     code = "".join((code or "").split())
     if len(code) != 6 or not code.isascii() or not code.isdigit():
         return None
@@ -60,7 +52,6 @@ def new_codes():
 
 
 def fingerprint(user):
-    """Changes when the password does, which cancels a half-finished sign-in."""
     return hashlib.sha256(user["password"].encode()).hexdigest()[:16]
 
 
@@ -71,7 +62,6 @@ def register(app, h):
         return bool(app.config["REQUIRE_2FA"]) and user["role"] in h.desk_roles
 
     def start(user):
-        """The password was right; now ask for the code."""
         session.clear()
         session["pending"] = {"uid": user["id"], "mark": fingerprint(user), "at": time.time()}
         return redirect(url_for("two_factor"))
@@ -89,7 +79,6 @@ def register(app, h):
         return codes
 
     def check(u, typed):
-        """Accept an authenticator code or an unused recovery code, each only once."""
         step = matching_step(secret_for(key, u["id"], u["totp_nonce"]), typed, u["totp_last"] or 0)
         if step:
             return h.run("UPDATE users SET totp_last=? WHERE id=? AND COALESCE(totp_last,0)<?",
@@ -122,7 +111,7 @@ def register(app, h):
         secret = secret_for(key, u["id"], u["totp_nonce"])
         if request.method == "POST":
             typed = request.form.get("code", "")[:20]
-            first = None if enrolled else matching_step(secret, typed)  # worked out once: the clock moves
+            first = None if enrolled else matching_step(secret, typed)
             if not may_try(u["id"]):
                 flash("Too many wrong codes. Wait 15 minutes.")
             elif enrolled and check(u, typed):
@@ -145,7 +134,7 @@ def register(app, h):
     @app.route("/two-factor/qr.png")
     def two_factor_qr():
         u = pending()
-        if not u or u["totp_on"] or not u["totp_nonce"]:  # shown only while setting up
+        if not u or u["totp_on"] or not u["totp_nonce"]:
             abort(404)
         out = io.BytesIO()
         qr_image(link(secret_for(key, u["id"], u["totp_nonce"]), u["email"])).save(out, "PNG")
@@ -186,7 +175,6 @@ def register(app, h):
     @app.cli.command("reset-2fa")
     @click.option("--email", prompt=True)
     def reset_2fa(email):
-        """For a clinic account that lost both the phone and the recovery codes."""
         g.user = None
         u = h.one("SELECT id FROM users WHERE email=?", email.strip().lower())
         if not u:

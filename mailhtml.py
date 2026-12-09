@@ -1,8 +1,3 @@
-"""The look of the portal's emails: a plain-text message turned into a clean HTML one with the clinic's seal.
-
-Email programs ignore style sheets, so everything is a table with inline styles. The plain text is always
-sent as well. Messages never carry names or health information, so nothing private is drawn here.
-"""
 import io
 import os
 import re
@@ -18,7 +13,6 @@ _logo = []
 
 
 def logo_png():
-    """The seal on a white disc with a gold ring, 132 px: small enough for any inbox."""
     if not _logo:
         size = 132
         disc = Image.new("RGBA", (size * 3, size * 3), (0, 0, 0, 0))
@@ -35,10 +29,9 @@ def logo_png():
 
 
 def render(subject, body, src="cid:logo"):
-    """HTML for a plain-text email. A web address becomes a button and is also written out below it."""
     link = URL.search(body)
     label = "Reset password" if "reset" in subject.lower() else "Open the portal"
-    paragraphs, at = [], None  # the button goes where the address was written
+    paragraphs, at = [], None
     for block in re.split(r"\n\s*\n", body):
         has_link = bool(link and link.group() in block)
         words = re.sub(r"\s+", " ", block.replace(link.group(), "") if has_link else block).strip()

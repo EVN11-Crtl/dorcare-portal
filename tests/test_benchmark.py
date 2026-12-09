@@ -1,4 +1,3 @@
-"""Measuring the AI reader: the offline benchmark, the summary and the CSV export."""
 import csv
 import os
 import tempfile
@@ -14,7 +13,7 @@ class BenchmarkTest(unittest.TestCase):
         for name, text in (("a", "Amoxicillin 500 mg"), ("b", "Paracetamol 500 mg")):
             open(os.path.join(d, name + ".png"), "wb").write(b"x")
             open(os.path.join(d, name + ".txt"), "w").write(text)
-        open(os.path.join(d, "lonely.png"), "wb").write(b"x")  # no text file: ignored
+        open(os.path.join(d, "lonely.png"), "wb").write(b"x")
         return d
 
     def test_only_photos_with_a_transcription_are_used(self):

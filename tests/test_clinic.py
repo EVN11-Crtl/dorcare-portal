@@ -1,4 +1,3 @@
-"""Consultations, medicine stock, announcements, statistics, alerts, and a person's own data."""
 import io
 import json
 import os
@@ -54,16 +53,16 @@ class ConsultationTest(ClinicBase):
     def test_who_may_write(self):
         self.assertEqual(self.post(self.a, f"/consultations/new/{self.uid('b@t.test')}", complaint="x").status_code, 403)
         self.assertEqual(self.post(self.admin, f"/consultations/new/{self.uid('a@t.test')}", complaint="x").status_code, 403)
-        self.assertEqual(self.admin.get("/consultations").status_code, 200)  # the administrator may read
+        self.assertEqual(self.admin.get("/consultations").status_code, 200)
         self.assertEqual(self.visit(self.nurse).status_code, 302)
 
     def test_bad_measurements_are_refused_and_what_was_typed_comes_back(self):
         for field, value in (("temp", "99"), ("temp", "nan"), ("pulse", "abc"), ("spo2", "101"), ("bp_sys", "80")):
             r = self.visit(**{field: value, "bp_dia": "90" if field == "bp_sys" else "80"})
             self.assertEqual(r.status_code, 200, (field, value))
-            self.assertIn("Headache and fever", r.get_data(as_text=True))  # typed text is kept
+            self.assertIn("Headache and fever", r.get_data(as_text=True))
         self.assertEqual(self.sql("SELECT COUNT(*) n FROM visits")[0]["n"], 0)
-        self.assertEqual(self.visit(bp_dia="").status_code, 200)  # only one blood pressure number
+        self.assertEqual(self.visit(bp_dia="").status_code, 200)
         self.assertEqual(self.visit(complaint="  ").status_code, 200)
         self.assertEqual(self.visit(followup="2001-01-01").status_code, 200)
 
@@ -74,7 +73,7 @@ class ConsultationTest(ClinicBase):
 
     def test_medicine_given_comes_out_of_the_stock(self):
         m = self.add_medicine(stock=10)
-        self.visit(med_1=str(m), qty_1="4", med_2=str(m), qty_2="1")  # the same medicine twice adds up
+        self.visit(med_1=str(m), qty_1="4", med_2=str(m), qty_2="1")
         self.assertEqual(self.sql("SELECT stock FROM medicines")[0]["stock"], 5)
         self.assertEqual(self.sql("SELECT qty FROM dispenses")[0]["qty"], 5)
         self.assertIn("Paracetamol", self.a.get("/consultations/1").get_data(as_text=True))
@@ -87,7 +86,7 @@ class ConsultationTest(ClinicBase):
         self.assertEqual(self.sql("SELECT COUNT(*) n FROM visits")[0]["n"], 0)
         self.assertEqual(self.sql("SELECT stock FROM medicines")[0]["stock"], 3)
         two = self.add_medicine("Ibuprofen", stock=2)
-        self.visit(med_1=str(m), qty_1="2", med_2=str(two), qty_2="5")  # the second one fails, so the first is put back
+        self.visit(med_1=str(m), qty_1="2", med_2=str(two), qty_2="5")
         self.assertEqual(self.sql("SELECT stock FROM medicines ORDER BY id")[0]["stock"], 3)
 
     def test_give_later_and_undo_put_the_stock_back(self):
@@ -97,7 +96,7 @@ class ConsultationTest(ClinicBase):
         self.assertEqual(self.sql("SELECT stock FROM medicines")[0]["stock"], 7)
         did = self.sql("SELECT id FROM dispenses")[0]["id"]
         self.post(self.nurse, "/consultations/1", action="undo", dispense=str(did))
-        self.post(self.nurse, "/consultations/1", action="undo", dispense=str(did))  # twice: still only once
+        self.post(self.nurse, "/consultations/1", action="undo", dispense=str(did))
         self.assertEqual(self.sql("SELECT stock FROM medicines")[0]["stock"], 10)
         self.assertEqual(self.sql("SELECT COUNT(*) n FROM dispenses")[0]["n"], 0)
         self.assertEqual(self.post(self.a, "/consultations/1", action="dispense", med_1=str(m), qty_1="1").status_code, 403)
@@ -110,9 +109,9 @@ class ConsultationTest(ClinicBase):
         self.post(self.doc, "/consultations/1/edit", complaint="Headache", diagnosis="Migraine")
         self.assertEqual(self.sql("SELECT diagnosis FROM visits")[0]["diagnosis"], "Migraine")
         self.visit(self.nurse, patient="b@t.test", complaint="Cough")
-        self.assertEqual(self.nurse.get("/consultations/2/edit").status_code, 200)  # her own
+        self.assertEqual(self.nurse.get("/consultations/2/edit").status_code, 200)
         self.visit(self.doc, complaint="Rash")
-        self.assertEqual(self.nurse.get("/consultations/3/edit").status_code, 403)  # a doctor's
+        self.assertEqual(self.nurse.get("/consultations/3/edit").status_code, 403)
 
     def test_search_and_csv(self):
         self.visit()
@@ -131,11 +130,11 @@ class ConsultationTest(ClinicBase):
 class MedicineTest(ClinicBase):
     def test_add_restock_correct_retire(self):
         m = self.add_medicine(stock=10, low_at=5)
-        self.post(self.nurse, "/medicines", action="add", name="paracetamol", unit="tablet", stock="1")  # same name
+        self.post(self.nurse, "/medicines", action="add", name="paracetamol", unit="tablet", stock="1")
         self.assertEqual(self.sql("SELECT COUNT(*) n FROM medicines")[0]["n"], 1)
         self.post(self.nurse, "/medicines", action="restock", id=str(m), qty="5", reason="delivery")
         self.assertEqual(self.sql("SELECT stock FROM medicines")[0]["stock"], 15)
-        self.post(self.nurse, "/medicines", action="correct", id=str(m), count="12", reason="")  # a reason is needed
+        self.post(self.nurse, "/medicines", action="correct", id=str(m), count="12", reason="")
         self.assertEqual(self.sql("SELECT stock FROM medicines")[0]["stock"], 15)
         self.post(self.nurse, "/medicines", action="correct", id=str(m), count="12", reason="counted")
         self.assertEqual(self.sql("SELECT stock FROM medicines")[0]["stock"], 12)
@@ -145,7 +144,7 @@ class MedicineTest(ClinicBase):
         self.assertEqual(self.sql("SELECT stock FROM medicines")[0]["stock"], 12)
         self.post(self.nurse, "/medicines", action="retire", id=str(m))
         self.assertEqual(self.sql("SELECT active FROM medicines")[0]["active"], 0)
-        r = self.visit(med_1=str(m), qty_1="1")  # a retired medicine cannot be given
+        r = self.visit(med_1=str(m), qty_1="1")
         self.assertEqual(r.status_code, 200)
         self.assertEqual(self.sql("SELECT stock FROM medicines")[0]["stock"], 12)
 
@@ -234,7 +233,7 @@ class StatisticsAndAlertsTest(ClinicBase):
         full = self.admin.get("/admin/alerts").get_data(as_text=True)
         self.assertIn("No backup yet", full)
         self.assertEqual(self.nurse.get("/admin/alerts").status_code, 403)
-        self.assertNotIn("No backup yet", self.nurse.get("/").get_data(as_text=True))  # security alerts are for the admin
+        self.assertNotIn("No backup yet", self.nurse.get("/").get_data(as_text=True))
 
     def test_many_failed_sign_ins_raise_an_alert(self):
         con = sqlite3.connect(os.path.join(self.tmp.name, "portal.db"))
@@ -281,7 +280,7 @@ class MyDataTest(ClinicBase):
         uid = self.uid("a@t.test")
         files = os.listdir(os.path.join(self.tmp.name, "uploads"))
         self.assertTrue(files)
-        r = self.post(self.a, "/account/my-data/erase", password=PW, phrase="nope", sure="1")  # not confirmed
+        r = self.post(self.a, "/account/my-data/erase", password=PW, phrase="nope", sure="1")
         self.assertEqual(self.sql("SELECT active FROM users WHERE id=?", uid)[0]["active"], 1)
         self.post(self.a, "/account/my-data/erase", password="wrong password", phrase="ERASE", sure="1")
         self.assertEqual(self.sql("SELECT active FROM users WHERE id=?", uid)[0]["active"], 1)
@@ -294,11 +293,11 @@ class MyDataTest(ClinicBase):
         for table in ("labs", "chats", "notifications"):
             self.assertEqual(self.sql(f"SELECT COUNT(*) n FROM {table} WHERE user_id=?", uid)[0]["n"], 0, table)
         self.assertEqual(os.listdir(os.path.join(self.tmp.name, "uploads")), [])
-        self.assertEqual(self.sql("SELECT COUNT(*) n FROM visits WHERE user_id=?", uid)[0]["n"], 1)  # the clinic's own record
+        self.assertEqual(self.sql("SELECT COUNT(*) n FROM visits WHERE user_id=?", uid)[0]["n"], 1)
         self.assertEqual(self.sql("SELECT COUNT(*) n FROM certs WHERE user_id=?", uid)[0]["n"], 1)
         self.assertFalse(self.signed_in(self.a))
         fresh = self.app.test_client()
-        self.assertEqual(self.post(fresh, "/login", email="a@t.test", password=PW).status_code, 200)  # cannot sign in
+        self.assertEqual(self.post(fresh, "/login", email="a@t.test", password=PW).status_code, 200)
         self.assertIn("Erased account", self.doc.get("/consultations").get_data(as_text=True))
         self.assertNotIn("Erased account", self.admin.get("/admin").get_data(as_text=True))
         self.assertEqual(self.admin.get(f"/admin/users/{uid}").status_code, 404)
@@ -311,7 +310,7 @@ class MyDataTest(ClinicBase):
         self.assertEqual(self.sql("SELECT name FROM users WHERE id=?", uid)[0]["name"], "Erased account")
         doc = self.uid("doc@t.test")
         self.post(self.admin, f"/admin/users/{doc}", action="erase", password=PW, phrase="ERASE", sure="1")
-        self.assertEqual(self.sql("SELECT name FROM users WHERE id=?", doc)[0]["name"], "doc")  # staff are not erased
+        self.assertEqual(self.sql("SELECT name FROM users WHERE id=?", doc)[0]["name"], "doc")
 
     def test_purge_after_the_retention_period(self):
         self.prepare()

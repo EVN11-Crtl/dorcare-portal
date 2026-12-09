@@ -1,9 +1,3 @@
-"""Phone and computer notifications (Web Push). Free, and nothing to set up beyond HTTPS.
-
-The message sent to the push service (Google, Apple, Mozilla or Microsoft) is EMPTY. The words shown on
-the device are fixed in static/sw.js, so no name or health detail ever leaves the portal this way.
-The signing key is worked out from secret.key, so there is no second key file to look after.
-"""
 import base64
 import hashlib
 import hmac
@@ -21,15 +15,14 @@ try:
     from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.hazmat.primitives.asymmetric import ec
     from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature
-except ImportError:  # the rest of the portal works without it
+except ImportError:
     ec = None
 
 log = logging.getLogger("portal.push")
-COOKIE = "dorsu_push"  # remembers which subscription belongs to this browser
+COOKIE = "dorsu_push"
 MOST_DEVICES = 10
-# The server calls the address the browser gives it, so only real push services are accepted.
 SERVICES = ("fcm.googleapis.com", ".push.services.mozilla.com", ".push.apple.com", ".notify.windows.com")
-ORDER = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551  # of the P-256 curve
+ORDER = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
 
 
 def migrate(conn):
@@ -38,7 +31,7 @@ def migrate(conn):
 
 
 def allowed(endpoint):
-    found = re.fullmatch(r"https://([a-z0-9.-]+)(?::443)?/[!-\[\]-~]*", endpoint or "")  # no "\" or spaces
+    found = re.fullmatch(r"https://([a-z0-9.-]+)(?::443)?/[!-\[\]-~]*", endpoint or "")
     if not found or len(endpoint) > 1000:
         return False
     host = found.group(1)
@@ -54,7 +47,6 @@ def b64(data):
 
 
 class Signer:
-    """The portal's VAPID identity (RFC 8292)."""
 
     def __init__(self, secret):
         seed = hmac.new(secret.encode(), b"web push signing key", hashlib.sha256).digest()
@@ -72,7 +64,6 @@ class Signer:
 
 
 def signed_in(run, uid, session_digest):
-    """Someone signed in on this browser: their own device stays, another person's stops being notified."""
     device = request.cookies.get(COOKIE)
     if device:
         run("DELETE FROM push_subs WHERE digest=? AND user_id!=?", device, uid)
@@ -88,19 +79,17 @@ def signed_out(run, resp):
 
 
 def register(app, h, store, session_digest):
-    """session_digest(): the stored form of the current sign-in, so ending sessions also ends devices."""
     signer = Signer(app.config["SECRET_KEY"]) if ec else None
     pool = None if app.config.get("TESTING") else ThreadPoolExecutor(max_workers=4)
 
     def contact():
-        """Push services ask who is sending: the portal's public address."""
         address = app.config["BASE_URL"]
         if not address.startswith("https://") and has_request_context() and request.is_secure:
             address = request.url_root.rstrip("/")
         return address if address.startswith("https://") else "https://localhost"
 
     def forget(device):
-        con = store.connect()  # may run after the page has been answered
+        con = store.connect()
         try:
             with con:
                 con.execute("DELETE FROM push_subs WHERE digest=?", (device,))
@@ -108,14 +97,13 @@ def register(app, h, store, session_digest):
             con.close()
 
     def deliver(device, endpoint, sender):
-        """Returns the push service's status code, or 0 if it could not be reached."""
         try:
             status = requests.post(endpoint, data=b"", timeout=10, allow_redirects=False, headers={
                 "Authorization": signer.header(endpoint, sender), "TTL": "86400", "Urgency": "normal",
                 "Topic": "update"}).status_code
-            if status in (404, 410):  # the browser dropped this subscription
+            if status in (404, 410):
                 forget(device)
-        except Exception as e:  # never let a notification problem break the website
+        except Exception as e:
             log.warning("Push not sent: %s", type(e).__name__)
             return 0
         if not 200 <= status < 300:
@@ -129,7 +117,6 @@ def register(app, h, store, session_digest):
             marks = ",".join("?" * len(group))
             rows = h.q("SELECT p.digest, p.endpoint, p.user_id FROM push_subs p JOIN users u ON u.id=p.user_id "
                        f"WHERE u.active=1 AND p.user_id IN ({marks})", *group)
-            # one a minute is plenty: the words are the same each time
             due = {uid for uid in {r["user_id"] for r in rows} if h.limits.allow(("push", uid), 1, 60)}
             for r in rows:
                 if r["user_id"] in due:
@@ -143,14 +130,13 @@ def register(app, h, store, session_digest):
         earlier = h.alert
 
         def alert(ids):
-            earlier(ids)  # email and text
+            earlier(ids)
             if ids:
                 notify_devices(ids)
 
         h.alert = alert
 
     def this_device():
-        """The signed-in person's subscription for this browser, if there is one."""
         device = request.cookies.get(COOKIE)
         return device and h.one("SELECT digest, endpoint FROM push_subs WHERE digest=? AND user_id=?",
                                 device, g.user["id"])

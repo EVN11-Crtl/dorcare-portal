@@ -1,4 +1,3 @@
-"""Digital clinic ID card with QR code, and server-side QR reading."""
 import functools
 import io
 from pathlib import Path
@@ -13,10 +12,10 @@ PREFIX = "DORSU-ID:"
 LOGO = Path(__file__).with_name("static") / "logo.png"
 
 
-@functools.lru_cache(maxsize=64)  # a font file is read once, not for every line of every card
+@functools.lru_cache(maxsize=64)
 def font(size, bold=False):
     names = ("DejaVuSans-Bold.ttf", "arialbd.ttf") if bold else ("DejaVuSans.ttf", "arial.ttf")
-    for name in names:  # Linux, then Windows
+    for name in names:
         try:
             return ImageFont.truetype(name, size)
         except OSError:
@@ -36,7 +35,6 @@ GOLD, DEEP, LIGHT = (255, 204, 0), (10, 34, 96), (22, 76, 184)
 
 
 def card_image(user):
-    # background: blue gradient with a soft ring
     ramp = Image.linear_gradient("L").resize((WIDTH, int(HEIGHT * 0.62)))
     mask = Image.new("L", (WIDTH, HEIGHT), 255)
     mask.paste(ramp, (0, 0))
@@ -44,7 +42,6 @@ def card_image(user):
     d = ImageDraw.Draw(card, "RGBA")
     d.ellipse((520, -120, 840, 200), outline=(255, 255, 255, 20), width=46)
 
-    # header with the university seal
     with Image.open(LOGO) as seal:
         seal = seal.convert("RGBA").resize((112, 112), Image.LANCZOS)
     card.paste(seal, (32, 28), seal)
@@ -52,7 +49,6 @@ def card_image(user):
     d.text((164, 108), "Health Services Unit", font=font(24), fill=(255, 255, 255, 190), anchor="lm")
     d.line((40, 150, WIDTH - 40, 150), fill=(255, 255, 255, 50), width=2)
 
-    # photo or initial, in a gold circle
     size = 132
     if user["photo"]:
         face = ImageOps.fit(Image.open(io.BytesIO(user["photo"])).convert("RGB"), (size, size))
@@ -78,7 +74,6 @@ def card_image(user):
     if study:
         line(study, 292, 23, fill=(255, 255, 255, 200))
 
-    # QR code on a white tile with gold corner brackets
     left, top, tile = 130, 370, 460
     d.rounded_rectangle((left, top, left + tile, top + tile), radius=32, fill="white")
     card.paste(qr_image(PREFIX + user["qr_token"]).resize((420, 420), Image.NEAREST), (left + 20, top + 20))
@@ -100,7 +95,6 @@ def card_png(user):
 
 
 def card_pdf(user):
-    """The same card on its own page, 90 mm wide."""
     out = io.BytesIO()
     image = Image.new("RGB", (WIDTH, HEIGHT), "white")
     with Image.open(card_png(user)) as card:
@@ -111,14 +105,12 @@ def card_pdf(user):
 
 
 def decode(stream):
-    """Return the text of a QR code in an uploaded image or camera frame, or ''."""
     with Image.open(stream) as im:
         if im.width * im.height > 64_000_000:
             return ""
         im = ImageOps.exif_transpose(im).convert("L")
         im.thumbnail((1600, 1600))
         gray = np.array(im)
-    # the ArUco-based detector reads far more codes; the standard one is a backup
     detectors = [cv2.QRCodeDetectorAruco(), cv2.QRCodeDetector()]
     padded = cv2.copyMakeBorder(gray, 40, 40, 40, 40, cv2.BORDER_CONSTANT, value=255)
     for candidate in (gray, padded,

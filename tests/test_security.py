@@ -1,4 +1,3 @@
-"""Attacks the portal should withstand."""
 import io, os, sqlite3, threading, time, unittest
 from unittest import mock
 
@@ -14,7 +13,6 @@ GOOD = "mango river lantern 42"
 
 
 class SecurityTest(PortalBase):
-    # ---- helpers ----
     def db(self, sql, *args):
         con = sqlite3.connect(os.path.join(self.tmp.name, "portal.db"))
         try:
@@ -27,7 +25,6 @@ class SecurityTest(PortalBase):
         return self.db("SELECT id FROM users WHERE email=?", mail)[0][0]
 
     def copy_of(self, c):
-        """What a thief with the cookie would have."""
         thief = self.app.test_client()
         thief.set_cookie("dorsu_session", c.get_cookie("dorsu_session").value)
         return thief
@@ -40,7 +37,6 @@ class SecurityTest(PortalBase):
         return c.post("/login", data={"email": mail, "password": password, "csrf": self.token(c)},
                       environ_overrides={"REMOTE_ADDR": ip})
 
-    # ---- sessions ----
     def test_copied_cookie_dies_at_sign_out(self):
         thief = self.copy_of(self.a)
         self.assertTrue(self.inside(thief))
@@ -68,7 +64,7 @@ class SecurityTest(PortalBase):
         self.assertTrue(self.inside(again))
         self.post(self.admin, f"/admin/users/{uid}", action="toggle")
         self.assertFalse(self.inside(again))
-        self.post(self.admin, f"/admin/users/{uid}", action="toggle")  # enabling must not revive it
+        self.post(self.admin, f"/admin/users/{uid}", action="toggle")
         self.assertFalse(self.inside(again))
 
     def test_sessions_expire_after_twelve_hours_even_if_busy(self):
@@ -94,13 +90,12 @@ class SecurityTest(PortalBase):
         c.set_cookie("dorsu_session", "eyJ1aWQiOjF9.forged.signature")
         self.assertFalse(self.inside(c))
 
-    # ---- guessing passwords ----
     def test_guessing_one_account_from_many_addresses_is_stopped(self):
         codes = [self.attempt("a@t.test", "wrong guess", ip=f"10.0.0.{n}").status_code for n in range(17)]
         self.assertEqual(codes[:15], [200] * 15)
         self.assertEqual(codes[15:], [429, 429])
         self.assertEqual(self.attempt("a@t.test", PW, ip="10.9.9.9").status_code, 429)
-        self.assertEqual(self.attempt("b@t.test", PW).status_code, 302)  # others unaffected
+        self.assertEqual(self.attempt("b@t.test", PW).status_code, 302)
         self.assertTrue(self.db("SELECT 1 FROM logs WHERE action LIKE 'Sign-in paused%'"))
 
     def test_trying_many_accounts_from_one_address_is_stopped(self):
@@ -118,7 +113,7 @@ class SecurityTest(PortalBase):
                                wraps=app_module.check_password_hash) as check:
             known = self.attempt("a@t.test", "wrong guess")
             unknown = self.attempt("nobody@t.test", "wrong guess")
-        self.assertEqual(check.call_count, 2)  # same work, so timing does not reveal who has an account
+        self.assertEqual(check.call_count, 2)
         self.assertEqual(known.status_code, unknown.status_code)
         for r in (known, unknown):
             self.assertIn(b"Wrong email or password.", r.data)
@@ -128,7 +123,7 @@ class SecurityTest(PortalBase):
             self.post(self.a, "/account", action="password", current="wrong guess", new=GOOD)
         self.post(self.a, "/account", action="password", current=PW, new=GOOD)
         self.assertIn(b"Wait 15 minutes", self.a.get("/account").data)
-        self.assertEqual(self.attempt("a@t.test", PW).status_code, 302)  # password unchanged
+        self.assertEqual(self.attempt("a@t.test", PW).status_code, 302)
 
     def test_certificate_signing_password_is_limited(self):
         self.post(self.doc, "/signature", file=(png(), "s.png"))
@@ -168,7 +163,6 @@ class SecurityTest(PortalBase):
             t.join()
         self.assertEqual(sum(got), 7)
 
-    # ---- honest records ----
     def test_doctor_is_told_about_a_changed_name(self):
         self.post(self.a, "/certificates", purpose="OJT")
         self.assertNotIn(b"edited the name", self.doc.get("/certificates/1").data)
@@ -200,7 +194,6 @@ class SecurityTest(PortalBase):
         self.share(self.a)
         self.assertIn(b"prescription photo #1", self.admin.get("/admin/activity").data)
 
-    # ---- choosing passwords ----
     def test_weak_passwords_are_refused_everywhere(self):
         weak = ("short1!", "123456789012", "aaaaaaaaaaaaaa", "Password1234!", "passwordpassword",
                 "maria-santos-2026", "2026-77881-xx!", "x" * 129)
@@ -231,7 +224,6 @@ class SecurityTest(PortalBase):
             self.assertTrue(stored.startswith("scrypt:"))
             self.assertNotIn(PW, stored)
 
-    # ---- flooding ----
     def test_submissions_per_hour_are_limited(self):
         for n in range(22):
             self.post(self.a, "/certificates", purpose=f"p{n}")
@@ -264,7 +256,6 @@ class SecurityTest(PortalBase):
         count = self.db("SELECT COUNT(*) FROM notifications WHERE user_id=1 AND text LIKE '%updated%'")[0][0]
         self.assertLessEqual(count, 5)
 
-    # ---- uploads ----
     def stored(self):
         folder = os.path.join(self.tmp.name, "uploads")
         (name,) = os.listdir(folder)
@@ -272,9 +263,9 @@ class SecurityTest(PortalBase):
 
     def test_photo_location_and_hidden_data_are_removed(self):
         exif = Image.Exif()
-        exif[0x0112] = 6  # taken sideways
+        exif[0x0112] = 6
         exif[0x010F] = "SecretCameraMaker"
-        exif.get_ifd(0x8825)[1] = "N"  # GPS
+        exif.get_ifd(0x8825)[1] = "N"
         out = io.BytesIO()
         Image.new("RGB", (300, 200), "white").save(out, "JPEG", exif=exif, comment=b"SecretComment")
         body = out.getvalue() + b"<script>alert(1)</script>"
@@ -284,7 +275,7 @@ class SecurityTest(PortalBase):
         for hidden in (b"SecretCameraMaker", b"SecretComment", b"<script>", b"Exif"):
             self.assertNotIn(hidden, saved)
         with Image.open(self.stored()) as im:
-            self.assertEqual(im.size, (200, 300))  # still the right way up
+            self.assertEqual(im.size, (200, 300))
 
     def test_png_text_is_removed(self):
         info = PngImagePlugin.PngInfo()
@@ -320,7 +311,6 @@ class SecurityTest(PortalBase):
                       file=(io.BytesIO(b"%PDF-" + b"0" * (11 * 1024 * 1024)), "big.pdf"))
         self.assertEqual(r.status_code, 413)
 
-    # ---- every door ----
     def routes(self, method):
         for rule in self.app.url_map.iter_rules():
             if method in rule.methods and rule.endpoint != "static":
@@ -341,12 +331,11 @@ class SecurityTest(PortalBase):
         for endpoint, path in self.routes("GET"):
             if endpoint not in public:
                 r = visitor.get(path)
-                if endpoint == "two_factor_qr":  # exists only half way through signing in
+                if endpoint == "two_factor_qr":
                     self.assertEqual(r.status_code, 404, path)
                     continue
                 self.assertEqual(r.status_code, 302, path)
                 self.assertIn("/forgot" if endpoint == "reset_password" else "/login", r.headers["Location"], path)
-        # the landing page is public: it says the same thing whatever the portal holds
         front = visitor.get("/").get_data(as_text=True)
         for private in ("a@t.test", "doc@t.test", "TEST-0000", "<nav", "Sign out"):
             self.assertNotIn(private, front)
@@ -371,11 +360,10 @@ class SecurityTest(PortalBase):
     def test_exported_lists(self):
         self.post(self.nurse, f"/people/{self.uid('a@t.test')}", action="in", purpose="=cmd()")
         text = self.nurse.get("/attendance?format=csv").data.decode("utf-8-sig")
-        self.assertIn("'=cmd()", text)  # not run as a formula
-        self.assertTrue(text.strip().splitlines()[1].endswith(","), text)  # empty cell stays empty
+        self.assertIn("'=cmd()", text)
+        self.assertTrue(text.strip().splitlines()[1].endswith(","), text)
         self.assertTrue(self.db("SELECT 1 FROM logs WHERE action='Exported the attendance list'"))
 
-    # ---- browser rules ----
     def test_security_headers(self):
         r = self.a.get("/history")
         csp = r.headers["Content-Security-Policy"]

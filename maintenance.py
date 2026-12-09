@@ -1,8 +1,3 @@
-"""Automatic backups, clearing out leftovers, and the System status page for the administrator.
-
-Everything here is quiet by design: it never blocks a page, never touches a record that is still in use,
-and a failure is logged and shown on the status page instead of breaking the website.
-"""
 import json
 import logging
 import os
@@ -22,10 +17,10 @@ import clock
 import virusscan
 
 log = logging.getLogger("portal.maintenance")
-EVERY = 20 * 60            # how often the scheduler looks around (seconds)
-BACKUP_AFTER = 23 * 3600   # a new backup when the newest is older than this
-CLEAN_AFTER = 30 * 86400   # a clean-up about once a month
-GRACE = 7 * 86400          # a new upload is never removed in its first week
+EVERY = 20 * 60
+BACKUP_AFTER = 23 * 3600
+CLEAN_AFTER = 30 * 86400
+GRACE = 7 * 86400
 LOW_DISK, VERY_LOW_DISK = 1 << 30, 200 << 20
 
 
@@ -34,7 +29,6 @@ def folder_for(data_dir):
 
 
 def backups(data_dir, folder=None):
-    """[(path, modified time, size)], newest first."""
     folder, found = folder or folder_for(data_dir), []
     try:
         for name in os.listdir(folder):
@@ -54,20 +48,18 @@ def keep_count():
 
 
 def make_backup(data_dir, cloud=False, folder=None, keep=None):
-    """One dated zip: the database and the uploaded files (cloud database: the files only, since the
-    database is backed up from the Supabase dashboard). Old ones beyond `keep` are removed. Returns the path."""
     folder = folder or folder_for(data_dir)
     os.makedirs(folder, exist_ok=True)
     prefix = "uploads-backup" if cloud else "portal-backup"
     final = os.path.join(folder, f"{prefix}-{clock.now():%Y%m%d-%H%M%S}.zip")
-    part = final + ".part"  # a half-written file must never look like a good backup
+    part = final + ".part"
     try:
         with tempfile.TemporaryDirectory() as tmp, zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED) as z:
             if not cloud:
                 copy = os.path.join(tmp, "portal.db")
                 source, target = sqlite3.connect(os.path.join(data_dir, "portal.db")), sqlite3.connect(copy)
                 try:
-                    source.backup(target)  # a safe copy even while people are using the portal
+                    source.backup(target)
                 finally:
                     target.close()
                     source.close()
@@ -101,7 +93,6 @@ def referenced_files(connect):
 
 
 def orphan_uploads(data_dir, connect, grace=GRACE):
-    """Files in the uploads folder that no lab result or prescription points to and that are not brand new."""
     used = referenced_files(connect)
     uploads, found = os.path.join(data_dir, "uploads"), []
     for name in os.listdir(uploads):
@@ -112,7 +103,6 @@ def orphan_uploads(data_dir, connect, grace=GRACE):
 
 
 def clean_uploads(data_dir, connect, dry_run=False):
-    """Removes the leftovers. Returns (how many, bytes)."""
     count = size = 0
     for p, n in orphan_uploads(data_dir, connect):
         if not dry_run:
@@ -125,7 +115,6 @@ def clean_uploads(data_dir, connect, dry_run=False):
 
 
 def clear_expired(connect):
-    """Old one-time links, finished sign-in blocks and stale sessions."""
     stamp = "%Y-%m-%d %H:%M:%S"
     day = lambda d: (clock.now() - timedelta(days=d)).strftime(stamp)
     now = clock.now().strftime(stamp)
@@ -156,7 +145,6 @@ def age_text(seconds):
 
 
 class Scheduler:
-    """One background thread. It runs the daily backup and the monthly clean-up without anyone asking."""
 
     def __init__(self, app, store):
         self.app, self.store = app, store
@@ -179,7 +167,6 @@ class Scheduler:
         os.replace(tmp, self.state_file)
 
     def claim(self):
-        """Only one process may work at a time (several may share this folder). Stale after an hour."""
         lock = os.path.join(self.data_dir, "maintenance.lock")
         try:
             if time.time() - os.path.getmtime(lock) > 3600:
@@ -203,7 +190,7 @@ class Scheduler:
                     path = make_backup(self.data_dir, self.store.cloud)
                     self.remember(backup_at=time.time(), backup_error="")
                     log.info("Backup saved: %s", os.path.basename(path))
-                except Exception as e:  # shown on the status page
+                except Exception as e:
                     self.remember(backup_error=f"{type(e).__name__}: {str(e)[:120]}", backup_failed_at=time.time())
                     log.exception("The automatic backup failed")
             if time.time() - self.state().get("clean_at", 0) > CLEAN_AFTER:
@@ -220,7 +207,7 @@ class Scheduler:
                 pass
 
     def loop(self):
-        time.sleep(30)  # let the site start first
+        time.sleep(30)
         while True:
             try:
                 self.once()
@@ -241,7 +228,6 @@ def register(app, h, outbox, scheduler):
     def checks():
         data_dir, store = app.config["DATA_DIR"], app.extensions["database"]
         state, rows = scheduler.state(), []
-        # database
         began = time.perf_counter()
         try:
             h.one("SELECT COUNT(*) n FROM users")
@@ -261,7 +247,6 @@ def register(app, h, outbox, scheduler):
             rows.append(row(level if ms < 1500 else "warn", "Database", f"{kind}, answered in {ms:.0f} ms.{extra}"))
         except Exception as e:
             rows.append(row("bad", "Database", f"Not answering ({type(e).__name__})."))
-        # backups
         found = backups(data_dir)
         what = "Uploaded files only (the cloud database is backed up from the Supabase dashboard)" if store.cloud \
             else "Database and uploaded files"
@@ -275,7 +260,6 @@ def register(app, h, outbox, scheduler):
             if state.get("backup_error"):
                 level, detail = "warn", detail + f" The last automatic attempt failed: {state['backup_error']}"
             rows.append(row(level, "Backups", detail + " Copy one to another computer or drive from time to time.", "backup"))
-        # uploads and disk
         uploads = os.path.join(data_dir, "uploads")
         files = [os.path.join(uploads, n) for n in os.listdir(uploads)]
         total = sum(os.path.getsize(p) for p in files if os.path.isfile(p))
@@ -289,7 +273,6 @@ def register(app, h, outbox, scheduler):
         free = shutil.disk_usage(data_dir).free
         rows.append(row("bad" if free < VERY_LOW_DISK else "warn" if free < LOW_DISK else "ok", "Disk space",
                         f"{size_text(free)} free."))
-        # services
         ai = ai_reader.status()
         rows.append(row("ok" if ai["ok"] else "warn", "AI reader", ai["message"] or "Not set up.", "ai"))
         mail = outbox.mail_ready()
@@ -301,7 +284,6 @@ def register(app, h, outbox, scheduler):
         rows.append(row("ok" if virusscan.scanners() else "warn", "Virus scan of uploads",
                         "A scanner is installed." if virusscan.scanners() else
                         "No scanner found. Uploads are still checked as pictures or PDFs, but not scanned for viruses."))
-        # people and privacy
         no2fa = h.one("SELECT COUNT(*) n FROM users WHERE role IN ('admin','doctor','nurse') AND active=1 "
                       "AND COALESCE(totp_on,0)=0")["n"]
         rows.append(row("ok" if not no2fa else "warn", "Two-factor sign-in",
@@ -319,7 +301,6 @@ def register(app, h, outbox, scheduler):
         rows.append(row("ok" if loaded else "info", "University records",
                         f"{loaded} people loaded. Sign-up is checked against them." if loaded else
                         "Not loaded, so anyone can register with any ID number."))
-        # automatic work
         if state.get("clean_at"):
             rows.append(row("ok", "Automatic clean-up",
                             f"Last run {age_text(time.time() - state['clean_at'])} ago: "

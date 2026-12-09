@@ -1,12 +1,3 @@
-"""Consultation records and the clinic's medicine stock.
-
-A consultation is what the doctor or nurse writes down during a visit: the complaint, the vital signs, the
-diagnosis, the treatment and the medicines handed out. Handing out a medicine takes it from the stock in the
-same step, all or nothing, so the stock can never go below zero and never disagrees with the records.
-
-Patients see their own consultations (read only). The administrator can read every consultation but only a
-doctor or nurse writes one. A consultation may be corrected by the person who wrote it or by any doctor.
-"""
 import math
 from datetime import date, timedelta
 
@@ -18,8 +9,7 @@ import notify
 
 PAGE = 25
 MOST_STOCK = 1_000_000
-ROWS = 3  # medicines that can be handed out on the form that saves the consultation
-# name: (label, lowest, highest, whole number)
+ROWS = 3
 VITALS = {"bp_sys": ("Blood pressure (top number)", 50, 300, True),
           "bp_dia": ("Blood pressure (bottom number)", 30, 200, True),
           "temp": ("Temperature (°C)", 30, 45, False), "pulse": ("Pulse (beats a minute)", 20, 300, True),
@@ -37,11 +27,10 @@ class OutOfStock(Exception):
 
 
 def number(text, low, high, whole):
-    """A typed measurement, or None when left empty. Raises ValueError when it cannot be right."""
     text = (text or "").strip().replace(",", ".")
     if not text:
         return None
-    value = float(text)  # ValueError for words
+    value = float(text)
     if not math.isfinite(value) or not low <= value <= high:
         raise ValueError(text)
     if whole:
@@ -52,7 +41,6 @@ def number(text, low, high, whole):
 
 
 def parse_visit(form, today):
-    """The fields of one consultation. Returns (values, error); error is a sentence or ''."""
     values = {}
     for name, (label, longest) in TEXTS.items():
         values[name] = " ".join((form.get(name) or "").split()) if name == "complaint" else (form.get(name) or "").strip()
@@ -82,7 +70,6 @@ def parse_visit(form, today):
 
 
 def parse_picks(form, rows=ROWS):
-    """Medicines typed on the form: [(medicine id, quantity)], the same medicine added together."""
     given = {}
     for n in range(1, rows + 1):
         medicine, qty = (form.get(f"med_{n}") or "").strip(), (form.get(f"qty_{n}") or "").strip()
@@ -99,7 +86,6 @@ def parse_picks(form, rows=ROWS):
 
 
 def give(conn, visit_id, picks, by, stamp):
-    """Take each medicine from the stock and write it down. Raises OutOfStock, and the caller rolls back."""
     for mid, qty in picks:
         done = conn.execute("UPDATE medicines SET stock=stock-? WHERE id=? AND active=1 AND stock>=?",
                             (qty, mid, qty))
@@ -110,7 +96,6 @@ def give(conn, visit_id, picks, by, stamp):
 
 
 def level(stock, low_at):
-    """'out', 'low' or ''."""
     return "out" if stock <= 0 else "low" if stock <= (low_at or 0) else ""
 
 
@@ -142,7 +127,6 @@ def register(app, h):
         return min(max(request.args.get("page", 1, type=int) or 1, 1), 1_000_000)
 
     def stocked():
-        """Medicines that can be handed out now."""
         return h.q("SELECT id, name, unit, stock FROM medicines WHERE active=1 AND stock>0 ORDER BY lower(name)")
 
     def sentence_for_stock(mid):
@@ -163,7 +147,6 @@ def register(app, h):
             abort(404)
         return v
 
-    # ---------------------------------------------------------------- consultations
     @app.route("/consultations")
     @h.need()
     def consultations():
@@ -219,7 +202,7 @@ def register(app, h):
         if error:
             flash(error)
         if request.method == "POST":
-            shown = request.form  # what was typed comes back, so nothing has to be typed again
+            shown = request.form
         else:
             shown = {k: "" if visit[k] is None else visit[k] for k in visit.keys()} if visit else {}
         return render_template("consultation_form.html", p=p, visit=visit, meds=stocked() if visit is None else [],
@@ -245,7 +228,7 @@ def register(app, h):
         recent = h.one("SELECT id FROM visits WHERE user_id=? AND staff_id=? AND complaint=? AND visited>=?",
                        uid, g.user["id"], values["complaint"],
                        (clock.now() - timedelta(minutes=2)).strftime(STAMP))
-        if recent:  # the button was pressed twice
+        if recent:
             return redirect(url_for("consultation", vid=recent["id"]))
         conn = h.db()
         try:
@@ -295,7 +278,7 @@ def register(app, h):
                 else:
                     conn = h.db()
                     with conn:
-                        if conn.execute("DELETE FROM dispenses WHERE id=?", (did,)).rowcount == 1:  # once only
+                        if conn.execute("DELETE FROM dispenses WHERE id=?", (did,)).rowcount == 1:
                             conn.execute("UPDATE medicines SET stock=stock+? WHERE id=?", (d["qty"], d["medicine_id"]))
                             conn.execute("INSERT INTO stock_log(medicine_id,delta,reason,by_id,created) VALUES(?,?,?,?,?)",
                                          (d["medicine_id"], d["qty"], f"Taken back from consultation #{vid}",
@@ -335,7 +318,6 @@ def register(app, h):
         flash("Consultation corrected.")
         return redirect(url_for("consultation", vid=vid))
 
-    # ---------------------------------------------------------------- medicine stock
     def whole(text, low, high, what):
         try:
             value = int(str(text).strip())

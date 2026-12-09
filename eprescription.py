@@ -1,10 +1,3 @@
-"""e-Prescriptions the clinic writes and the patient downloads. Separate from the AI reader.
-
-A doctor or the administrator can issue or cancel one, and must type their password. It is valid the
-moment it is published: nobody else has to sign it. An issued prescription is never edited: it is
-cancelled and a new one is written. The QR code on the
-PDF opens a page that shows whether it is genuine and what was prescribed, so a pharmacy can compare.
-"""
 import hmac
 import io
 import json
@@ -24,7 +17,7 @@ import notify
 
 FIELDS = (("medicine", 120), ("dosage", 60), ("quantity", 30), ("instructions", 200))
 ROWS = 8
-VALID_DAYS = 30  # suggested on the form; the doctor chooses
+VALID_DAYS = 30
 
 
 def migrate(conn):
@@ -34,7 +27,6 @@ def migrate(conn):
 
 
 def typed_items(form):
-    """The medicine rows that were filled in. Returns (items, error)."""
     columns = [form.getlist(name) for name, _ in FIELDS]
     items = []
     for n in range(min(ROWS, max(map(len, columns), default=0))):
@@ -49,7 +41,6 @@ def typed_items(form):
 
 
 def body(data):
-    """The prescription text as (bold, line) pairs."""
     width = A4[0] - 120
     texts = [(False, f"Patient: {data['patient']}    ID No. {data['id_number']}"),
              (False, "    ".join(f"{label}: {data[key]}" for label, key in (("Age", "age"), ("Sex", "sex"))
@@ -123,7 +114,6 @@ NAVY, BLUE, INK, GREY = (10, 34, 96), (22, 76, 184), (20, 28, 56), (95, 107, 140
 
 
 def build_png(data, signature_png, verify_url, cancelled):
-    """The prescription as a picture, like the clinic ID: easy to keep on a phone and show at the pharmacy."""
     font = idcard.font
     probe = ImageDraw.Draw(Image.new("RGB", (10, 10)))
 
@@ -230,7 +220,6 @@ def age(birthdate):
 
 
 def register(app, h, seal, verify_url):
-    """seal(data, signature, token) and verify_url(endpoint, token) come from the portal."""
     SELECT = ("SELECT e.*, u.name patient, d.name doctor FROM erx e JOIN users u ON u.id=e.user_id "
               "JOIN users d ON d.id=e.doctor_id")
 
@@ -248,7 +237,7 @@ def register(app, h, seal, verify_url):
                 for data in [json.loads(row["data"])]]
 
     marks = ",".join("?" * len(h.patient_roles))
-    WRITERS = ("doctor", "admin")  # either can publish one; it is valid at once
+    WRITERS = ("doctor", "admin")
 
     def find(search):
         if not search:
@@ -262,7 +251,7 @@ def register(app, h, seal, verify_url):
 
     @app.context_processor
     def inject():
-        return {"erx_of": lambda uid: listed(" WHERE e.user_id=?", uid)}  # for the clinic desk page
+        return {"erx_of": lambda uid: listed(" WHERE e.user_id=?", uid)}
 
     @app.route("/erx")
     @h.need()

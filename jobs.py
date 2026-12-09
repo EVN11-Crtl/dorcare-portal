@@ -1,4 +1,3 @@
-"""Reads uploads in the background so nobody waits on a frozen page."""
 import json
 import logging
 import time
@@ -13,7 +12,7 @@ log = logging.getLogger("jobs")
 class Reader:
     def __init__(self, connect, sync=False):
         self.connect, self.sync = connect, sync
-        self.pool = ThreadPoolExecutor(max_workers=1)  # one model run at a time
+        self.pool = ThreadPoolExecutor(max_workers=1)
 
     def submit(self, job, *args):
         if self.sync:
@@ -24,11 +23,11 @@ class Reader:
     def _guarded(self, job, *args):
         try:
             job(*args)
-        except Exception:  # a pool thread that fails silently would leave the record "reading" for ever
+        except Exception:
             log.exception("A reading job failed")
 
     def save(self, sql, args):
-        for attempt in (1, 2):  # the database may be busy for a moment; one more try
+        for attempt in (1, 2):
             con = self.connect()
             try:
                 with con:
@@ -43,7 +42,6 @@ class Reader:
                 con.close()
 
     def prescription(self, rid, path):
-        # ai_note keeps the technical reason for diagnose.py; no page shows it
         result, engine, notes = None, "ocr", []
         try:
             try:
@@ -56,7 +54,7 @@ class Reader:
                 notes.append(f"Unexpected {type(error).__name__}; see the server window.")
             if result is None:
                 try:
-                    result = recognition.recognize(path)  # a draft for the clinic's editor only
+                    result = recognition.recognize(path)
                 except Exception:
                     log.exception("recognition failed")
                     result = {"raw_text": "", "items": []}

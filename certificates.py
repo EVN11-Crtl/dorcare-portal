@@ -1,4 +1,3 @@
-"""Certificate PDF with an optional e-signature and a verification QR code."""
 import io
 from pathlib import Path
 
@@ -13,7 +12,6 @@ LOGO = str(Path(__file__).with_name("static") / "logo.png")
 
 
 def draw_logo(c, page_height):
-    """The clinic logo at the left of a PDF heading."""
     c.drawImage(LOGO, 55, page_height - 96, 62, 62, mask="auto")
 
 
@@ -27,7 +25,6 @@ def qr_image(text):
 
 
 def wrap(text, width):
-    """Lines no wider than the page, also when one "word" is wider than that."""
     for line in simpleSplit(text, "Helvetica", 11, width) or [""]:
         while stringWidth(line, "Helvetica", 11) > width:
             used = 0
@@ -41,10 +38,9 @@ def wrap(text, width):
 
 
 def body(data):
-    """The certificate text as paragraphs of wrapped lines."""
     texts = [f"This is to certify that {data['patient']} (ID No. {data['id_number']}) "
              "was evaluated by the University Health Services Unit.",
-             *(["Course: " + data["course"]] if data.get("course") else []),  # not on older certificates
+             *(["Course: " + data["course"]] if data.get("course") else []),
              "Purpose: " + data["purpose"],
              "Findings and remarks:\n" + (data["findings"] or "None recorded."),
              "Valid until: " + data["valid_until"]]
@@ -53,7 +49,6 @@ def body(data):
 
 
 def fits(data):
-    """True if the text ends above the signature and QR code."""
     height = sum(16 * len(lines) + 10 for lines in body(data))
     return A4[1] - 210 - height >= 240
 
@@ -85,7 +80,7 @@ def build_pdf(data, signature_png, verify_url):
     if signature_png:
         c.drawImage(ImageReader(io.BytesIO(signature_png)), w - 240, 175, 170, 60,
                     preserveAspectRatio=True, mask="auto")
-    else:  # room above the line to sign by hand
+    else:
         c.setFont("Helvetica", 8)
         c.drawCentredString(w - 155, 130, "Not digitally signed")
     c.line(w - 250, 172, w - 60, 172)

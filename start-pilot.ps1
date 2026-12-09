@@ -1,7 +1,3 @@
-# Temporary public link for a pilot test. Made-up data only. Run in PowerShell from this folder:
-#     .\start-pilot.ps1
-# It starts the portal with its own empty pilot data, opens a Cloudflare quick tunnel, and prints the link to share.
-# Close the window (or press Ctrl+C) to switch the link off. The link changes every time.
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 $py = Join-Path $PSScriptRoot ".venv\Scripts\python.exe"
@@ -11,8 +7,6 @@ if (-not (Get-Command cloudflared -ErrorAction SilentlyContinue)) {
     Write-Host "Then close this window, open a new PowerShell, and run .\start-pilot.ps1 again."
     exit 1
 }
-
-# Pilot data lives in its own folder and never touches the real database (the cloud database is switched off here).
 $env:PORTAL_DATA = Join-Path $PSScriptRoot "instance-pilot"
 $env:PORTAL_DATABASE_URL = ""
 $env:DATABASE_URL = ""

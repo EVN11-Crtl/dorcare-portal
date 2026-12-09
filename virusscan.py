@@ -1,12 +1,3 @@
-"""Checks uploaded files on this computer. Nothing is sent to an online scanning service.
-
-    python virusscan.py          which scanner will be used, and does it work?
-    python virusscan.py FILE     check one file
-
-Two checks: PDFs that carry scripts or attached files are refused, and every upload is given to the
-computer's own antivirus (ClamAV if installed, otherwise Microsoft Defender on Windows).
-PORTAL_SCANNER=require refuses uploads that no antivirus could check; PORTAL_SCANNER=off skips it.
-"""
 import glob
 import os
 import re
@@ -17,7 +8,6 @@ import tempfile
 import zlib
 
 SETTING = "PORTAL_SCANNER"
-# parts of a PDF that can run something or hide another file. This is a filter, not a full PDF reader.
 ACTIVE = re.compile(rb"/(JavaScript|Launch|EmbeddedFile|EmbeddedFiles|RichMedia|ImportData)(?![A-Za-z0-9])")
 ENCRYPTED = re.compile(rb"/Encrypt(?![A-Za-z0-9])")
 MOST_PER_STREAM, MOST_UNPACKED, MOST_STREAMS = 8 * 1024 * 1024, 200 * 1024 * 1024, 20_000
@@ -25,13 +15,10 @@ STEP = 4096
 
 
 def plain_names(data):
-    """PDF names may be written as /Java#53cript; undo that before looking."""
     return re.sub(rb"#([0-9A-Fa-f]{2})", lambda m: bytes([int(m.group(1), 16)]), data)
 
 
 def unpack(view, start):
-    """The packed (Flate) part that begins at `start`. Fed a little at a time: handing over the whole rest
-    of the file would copy it once for every part, and a crafted file has hundreds of thousands."""
     packed, out, size = zlib.decompressobj(), [], 0
     for at in range(start, len(view), STEP):
         part = packed.decompress(view[at:at + STEP], MOST_PER_STREAM - size)
@@ -43,7 +30,6 @@ def unpack(view, start):
 
 
 def pdf_problem(data):
-    """Why this PDF is not accepted, or ""."""
     active = "This PDF contains a script or an attached file. Save it as a plain PDF, or upload a photo of it."
     names = plain_names(data)
     if ENCRYPTED.search(names):
@@ -52,7 +38,7 @@ def pdf_problem(data):
         return active
     too_big = "This PDF is too large to check. Upload a smaller file or a photo of it."
     unpacked, view = 0, memoryview(data)
-    for count, found in enumerate(re.finditer(rb"stream\r?\n", data)):  # names can sit inside packed parts
+    for count, found in enumerate(re.finditer(rb"stream\r?\n", data)):
         if count >= MOST_STREAMS:
             return too_big
         try:
@@ -68,7 +54,6 @@ def pdf_problem(data):
 
 
 def defender():
-    """Microsoft's command-line scanner, newest version first."""
     data = os.environ.get("ProgramData", r"C:\ProgramData")
     newest = sorted(glob.glob(os.path.join(data, "Microsoft", "Windows Defender", "Platform", "*", "MpCmdRun.exe")),
                     reverse=True)
@@ -77,7 +62,6 @@ def defender():
 
 
 def scanners():
-    """[(name, command without the file, how to read the answer)]"""
     found = []
     for name in ("clamdscan", "clamscan"):
         path = shutil.which(name)
@@ -96,14 +80,12 @@ def clam_answer(code, output):
 def defender_answer(code, output):
     if code == 0:
         return "clean"
-    # 2 means either a threat or a scanning error, so the text decides
     if code == 2 and re.search(r"found [1-9]\d* threat|^Threat\s*:", output, re.IGNORECASE | re.MULTILINE):
         return "infected"
     return "failed"
 
 
 def scan(path):
-    """("clean" | "infected" | "unavailable", scanner name)"""
     for name, command, answer in scanners():
         try:
             done = subprocess.run(command + [os.path.abspath(path)], capture_output=True, timeout=120,
@@ -117,8 +99,6 @@ def scan(path):
 
 
 def check_upload(path, kind):
-    """Raises ValueError with a message for the person if the file is refused.
-    Returns the name of the antivirus that passed it, or "" if none could check it."""
     mode = os.environ.get(SETTING, "").strip().lower()
     try:
         if kind == "pdf":
@@ -131,7 +111,7 @@ def check_upload(path, kind):
             raise ValueError("This file was refused: the virus scanner found a threat in it.")
         if not os.path.isfile(path):
             raise ValueError("This file was refused: the antivirus on the server removed it.")
-    except OSError:  # a real-time antivirus may lock or delete the file while we read it
+    except OSError:
         raise ValueError("This file was refused: the antivirus on the server blocked it.")
     if verdict == "unavailable" and mode == "require":
         raise ValueError("The file could not be virus-scanned, so it was not accepted. Tell the clinic.")

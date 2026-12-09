@@ -1,8 +1,3 @@
-"""Turns the fields of one medicine into words a patient understands.
-
-The sentence is built from the saved fields, not written by the AI, so a correction by staff
-changes it too, and nothing is added that is not in a field.
-"""
 import re
 
 CODES = {"od": "once a day", "qd": "once a day", "bid": "twice a day", "tid": "three times a day",
@@ -20,10 +15,6 @@ NUMBERS = {"i": "one", "ii": "two", "iii": "three", "iv": "four", "v": "five"}
 
 
 def spell_out(text):
-    """Writes every short code in a field in full words, so the patient never has to decode it.
-
-    Only known codes change; any other word stays exactly as it was written.
-    """
     text = str(text or "")
     if not text:
         return text
@@ -34,7 +25,7 @@ def spell_out(text):
         key = match.group(0).lower().replace(".", "")
         return CODES.get(key, match.group(0))
 
-    def counted(match):  # "i HS" is one at bedtime
+    def counted(match):
         word = match.group(2)
         return f"{NUMBERS[match.group(1).lower()]} {CODES.get(word.lower().replace('.', ''), word)}"
 
@@ -48,9 +39,7 @@ def spell_out(text):
 
 
 def sentence(item):
-    """How to take it, or "" when no direction was read."""
     get = lambda key: str(item.get(key) or "").strip().rstrip(".")
-    # each part sits in the middle of a sentence, so "Three times a day" reads "three times a day"
     low = lambda t: t[0].lower() + t[1:] if len(t) > 1 and t[0].isupper() and t[1].islower() else t
     amount, route, often, when, long = (low(get(k)) for k in ("amount", "route", "frequency", "timing", "duration"))
     if not any((amount, often, when, long)):
@@ -69,12 +58,11 @@ def sentence(item):
 
 
 def codes(item):
-    """Meanings of the short codes in the line as it was written."""
     found = {}
     for token in re.findall(r"[A-Za-z][A-Za-z0-9.]*", str(item.get("written") or "")):
         key = token.lower().replace(".", "")
         if key == "od" and "eye" in str(item).lower():
-            continue  # OD can also mean "right eye"
+            continue
         if key in CODES:
             found.setdefault(key, f"{token.rstrip('.')} = {CODES[key]}")
     return list(found.values())

@@ -1,9 +1,3 @@
-"""Announcements from the clinic: opening hours, a vaccination day, a health warning.
-
-The administrator, doctors and nurses write them. Each one is for everyone, only for patients (students and
-university staff) or only for the clinic team, may be pinned to the top, and may end on a date. Everyone it is
-for sees it on their home page, and can be told once on the bell when it is posted.
-"""
 from datetime import timedelta
 
 from flask import abort, flash, g, redirect, render_template, request, url_for
@@ -23,7 +17,6 @@ def migrate(conn):
 
 
 def audiences_for(role, desk):
-    """Which announcements this person is meant to read."""
     return ("all", "staff") if role in desk else ("all", "patients")
 
 
@@ -32,7 +25,6 @@ def register(app, h):
         return clock.now().strftime("%Y-%m-%d %H:%M:%S")
 
     def current(limit=None):
-        """Announcements for the signed-in person that have not ended."""
         kinds = audiences_for(g.user["role"], h.desk_roles)
         rows = h.q("SELECT a.*, u.name author FROM announcements a LEFT JOIN users u ON u.id=a.author_id "
                    "WHERE a.audience IN (?,?) AND (a.expires='' OR a.expires IS NULL OR a.expires>=?) "
@@ -80,7 +72,7 @@ def register(app, h):
     def announcements():
         manage = can_manage()
         past = []
-        if manage:  # the team also sees what has ended, and who it was for
+        if manage:
             past = h.q("SELECT a.*, u.name author FROM announcements a LEFT JOIN users u ON u.id=a.author_id "
                        "WHERE a.expires!='' AND a.expires<? ORDER BY a.id DESC LIMIT 50", clock.today().isoformat())
             rows = h.q("SELECT a.*, u.name author FROM announcements a LEFT JOIN users u ON u.id=a.author_id "
@@ -104,7 +96,7 @@ def register(app, h):
                 return render_template("announcement_form.html", a=None, form=request.form, audiences=AUDIENCES)
             recent = h.one("SELECT id FROM announcements WHERE author_id=? AND title=? AND created>=?",
                            g.user["id"], title, (clock.now() - timedelta(minutes=2)).strftime("%Y-%m-%d %H:%M:%S"))
-            if recent:  # the button was pressed twice
+            if recent:
                 return redirect(url_for("announcements"))
             aid = h.run("INSERT INTO announcements(title,body,audience,pinned,author_id,created,expires) "
                         "VALUES(?,?,?,?,?,?,?)", title, body, audience, pinned, g.user["id"], stamp(), expires).lastrowid

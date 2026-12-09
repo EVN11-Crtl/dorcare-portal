@@ -1,4 +1,3 @@
-"""The cloud database layer. These need no database server."""
 import os, tempfile, unittest
 from unittest import mock
 

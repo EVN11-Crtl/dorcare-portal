@@ -1,5 +1,4 @@
-/* The first page a visitor sees: sunrise over the sea at Mati. Loaded only by that page.
-   Everything moving here moves with transform and opacity only, which phones draw cheaply. */
+
 .landing{background:#fff}
 .guest.landing main{display:block;max-width:none;min-height:0;padding:0}
 .landing .page{overflow-x:clip}
@@ -7,7 +6,6 @@
 
 .dawn{--wrap:max(24px,calc((100% - 1140px)/2));position:relative;overflow:hidden;isolation:isolate;display:flex;flex-direction:column;min-height:max(640px,100vh);min-height:max(640px,100svh);padding:0 var(--wrap) 150px;color:#fff;background:linear-gradient(180deg,#040f2b 0%,#0a2260 40%,#1c4796 calc(100% - 300px),#b9788a calc(100% - 200px),#f6b960 calc(100% - 150px))}
 
-/* the scene: the sun comes up behind the sea. The horizon is 150px above the bottom. */
 .scene,.scene i{position:absolute;display:block;pointer-events:none}
 .scene{inset:0;z-index:-1}
 .scene .glow{width:900px;height:900px;right:calc(37% - 450px);bottom:-300px;border-radius:50%;background:radial-gradient(circle,rgba(255,214,110,.75) 0,rgba(255,190,90,.28) 26%,rgba(255,190,90,0) 60%)}
@@ -36,7 +34,6 @@
 .pitch .cta{display:flex;flex-wrap:wrap;gap:12px}
 .pitch .who{font-size:14.5px;font-weight:700;margin:16px 0 0;color:#fff}
 
-/* the sample: a prescription being read, then followed to the clinic */
 .demo{justify-self:end;width:min(340px,100%);margin:0;padding:18px;border-radius:26px;background:#fff;color:var(--ink);box-shadow:0 40px 80px -30px rgba(2,10,35,.75)}
 .paper{position:relative;overflow:hidden;border-radius:14px;padding:14px 18px 18px;background:#f4f7fd;border:1px solid var(--line)}
 .rx{font:700 34px/1 Georgia,serif;color:var(--main);margin-bottom:8px}
@@ -62,7 +59,7 @@
 .steps{background:#f3f6fc}
 .steps ol{position:relative;list-style:none;counter-reset:step;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:26px}
 .steps li{position:relative;counter-increment:step}
-/* each step carries the piece of line that leads to the next one */
+
 .steps li:not(:last-child)::after{content:"";position:absolute;left:50px;right:-20px;top:21px;height:3px;border-radius:2px;background:linear-gradient(var(--gold),var(--gold)) left top/100% 100% no-repeat #dbe2f2}
 .steps li:nth-child(2){--d:.8s}.steps li:nth-child(3){--d:1.6s}.steps li:nth-child(4){--d:2.4s}
 .steps li::before{content:counter(step);display:grid;place-items:center;width:44px;height:44px;margin-bottom:16px;border-radius:50%;background:var(--navy);color:var(--gold);font-weight:800;box-shadow:0 0 0 6px #f3f6fc}
@@ -80,7 +77,7 @@
 
 @media(prefers-reduced-motion:no-preference){
   html{scroll-behavior:smooth}
-  /* the sun rises once, then keeps breathing; the light and its reflection follow it and never stop */
+
   .scene .sun{animation:dawn-sun 2.6s var(--ease) both,sun-breathe 6s 2.6s ease-in-out infinite}
   .scene .glow{animation:dawn-light 2.8s ease-out both,glow-breathe 6s 2.8s ease-in-out infinite}
   .scene .shine{animation:dawn-light 2.8s ease-out both,shine-shimmer 3s 2.8s ease-in-out infinite}
@@ -90,19 +87,19 @@
   .pitch h1 span:nth-child(2){animation-delay:.12s}
   .pitch>p{animation-delay:.24s}.pitch .cta{animation-delay:.34s}.pitch .who{animation-delay:.42s}
   .demo{animation:dawn-rise 1s .3s var(--ease) both}
-  /* the prescription is scanned again and again, and the four lines light up in turn, in time with the sun */
+
   .paper .beam{animation:dawn-scan 2.4s .9s ease-in-out infinite}
   .track li{animation:track-loop 9s infinite backwards}
   .track li:nth-child(1){animation-delay:1s}.track li:nth-child(2){animation-delay:3.25s}
   .track li:nth-child(3){animation-delay:5.5s}.track li:nth-child(4){animation-delay:7.75s}
-  /* the four steps play in order each time they are scrolled to; app.js adds .wait and .play */
+
   .steps.wait:not(.play) li::before{transform:scale(.7);background:#d5ddef;color:#5b678c}
   .steps.wait:not(.play) li::after{background-size:0 0}
   .steps.wait:not(.play) li>*{opacity:.15}
   .steps.play li::before{animation:step-on .7s var(--d,0s) var(--ease) both}
   .steps.play li>*{animation:dawn-rise .6s var(--d,0s) var(--ease) both}
   .steps.play li::after{animation:step-line .65s calc(var(--d,0s) + .2s) linear both}
-  /* "What you can do here": each row is drawn by a gold line, then the icon pops in; plays each time it is scrolled to */
+
   .services li{position:relative}
   .services li:nth-child(2){--s:.1s}.services li:nth-child(3){--s:.2s}.services li:nth-child(4){--s:.3s}
   .services li:nth-child(5){--s:.4s}.services li:nth-child(6){--s:.5s}.services li:nth-child(7){--s:.6s}
@@ -135,7 +132,7 @@
 @media(max-width:900px){
   .hero-grid{grid-template-columns:minmax(0,1fr);gap:34px;padding-top:12px}
   .demo{justify-self:center}
-  /* the card fills the width here, so the sunrise gets its own room under it */
+
   .dawn{padding-bottom:230px;background:linear-gradient(180deg,#040f2b 0%,#0a2260 40%,#1c4796 calc(100% - 260px),#b9788a calc(100% - 160px),#f6b960 calc(100% - 110px))}
   .scene .sea{height:110px}
   .scene .glow{right:calc(50% - 450px);bottom:-340px}

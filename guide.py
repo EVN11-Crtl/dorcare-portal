@@ -1,9 +1,3 @@
-"""Fixed health guides for common complaints, and the check that keeps medicines out of AI replies.
-
-The advice is summarised from the public NHS (UK) pages linked in each entry, and the dengue warning
-from the WHO dengue fact sheet. Medicine advice is deliberately left out. A clinic doctor should check
-this file, including the Bisaya wording, before real use.
-"""
 import re
 
 import recognition
@@ -125,7 +119,6 @@ def matching(text):
 
 
 def card(g, text):
-    """The guide as the patient reads it, in Bisaya if they wrote in Bisaya."""
     ceb = bool(CEBUANO.search(text))
     heads = (("Mahimo karon", "Magpatan-aw sa doctor kung", "Adto dayon sa emergency (911) kung") if ceb else
              ("Safe to do now", "See a doctor if", "Get emergency help (911) if"))
@@ -133,7 +126,6 @@ def card(g, text):
 
 
 def reference(guides):
-    """The same facts, given to the AI so it does not rely on its memory."""
     return "\n".join(f"[{g['title']}] Safe self-care: {g['en'][0]} See a doctor if: {g['en'][1]} "
                      f"Emergency if: {g['en'][2]}" for g in guides)
 

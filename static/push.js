@@ -1,4 +1,4 @@
-// "Notifications on this device" on the Account page.
+
 (function () {
   const card = document.getElementById("push");
   if (!card) return;

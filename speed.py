@@ -1,8 +1,3 @@
-"""Less to download: pages and style sheets are compressed, and browsers keep the files that never change.
-
-A file under static/ is linked with a short fingerprint of its contents (style.css?v=1a2b3c4d5e), so the
-browser can keep it for a year and still gets the new one the moment the file changes.
-"""
 import gzip
 import hashlib
 import os
@@ -12,7 +7,7 @@ from flask import request
 TEXT = {"text/html", "text/css", "text/javascript", "application/javascript", "application/json",
         "application/manifest+json", "image/svg+xml"}
 YEAR, WEEK = 31536000, 604800
-SMALLEST = 600  # bytes; below this compressing gains nothing
+SMALLEST = 600
 
 
 def register(app):
@@ -32,7 +27,6 @@ def register(app):
     @app.url_defaults
     def add_fingerprint(endpoint, values):
         name = values.get("filename", "")
-        # not the fonts: the style sheet asks for them by their plain names, and both must match
         if endpoint == "static" and not name.startswith("fonts/"):
             mark = fingerprint(name)
             if mark:
@@ -50,8 +44,6 @@ def register(app):
         if resp.status_code != 200 or resp.mimetype not in TEXT or "Content-Encoding" in resp.headers:
             return resp
         resp.vary.add("Accept-Encoding")
-        # A page made for an address with ?words in it is sent as it is: when text someone else can choose
-        # is compressed next to private text, the size can give the private text away (the BREACH attack).
         if not request.accept_encodings["gzip"] or (request.query_string and not static):
             return resp
         resp.direct_passthrough = False
@@ -69,5 +61,5 @@ def register(app):
         resp.headers["Content-Encoding"] = "gzip"
         resp.headers.pop("Accept-Ranges", None)
         if etag:
-            resp.set_etag(etag, weak=True)  # the same file, packed differently
+            resp.set_etag(etag, weak=True)
         return resp

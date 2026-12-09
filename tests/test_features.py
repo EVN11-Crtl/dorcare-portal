@@ -1,4 +1,3 @@
-"""Two-factor sign-in, forgot password, alerts, university records, file checks and the phone app."""
 import io, json, os, re, sqlite3, sys, time, unittest, zlib
 from unittest import mock
 
@@ -61,7 +60,6 @@ class TwoFactorTest(Base):
         return c, codes
 
     def test_published_test_value(self):
-        # RFC 6238 appendix B: SHA-1 secret "12345678901234567890" at time 59 gives ...287082
         self.assertEqual(twofactor.code_at("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ", 1), "287082")
         self.assertIsNone(twofactor.matching_step("GEZDGNBVGY3TQOJQ", "１２３４５６"))
 
@@ -71,7 +69,7 @@ class TwoFactorTest(Base):
             self.assertIn("/two-factor", r.headers["Location"], mail)
             for path in ("/history", "/account", "/admin", "/scan"):
                 self.assertIn("/login", c.get(path).headers.get("Location", ""), path)
-            self.assertIn("without the queue", c.get("/").get_data(as_text=True))  # only the public page
+            self.assertIn("without the queue", c.get("/").get_data(as_text=True))
         self.assertEqual(self.db("SELECT COUNT(*) FROM logs WHERE action='Signed in' AND created>'9'")[0][0], 0)
 
     def test_patients_are_not_asked(self):
@@ -90,9 +88,9 @@ class TwoFactorTest(Base):
         self.assertEqual(c.get("/two-factor/qr.png").status_code, 404)
         again, _ = self.password_step()
         page = again.get("/two-factor").get_data(as_text=True)
-        self.assertNotIn("qr.png", page)  # the key is never shown again
+        self.assertNotIn("qr.png", page)
         used = self.db("SELECT totp_last FROM users WHERE email='doc@t.test'")[0][0]
-        self.send_code(again, self.code("doc@t.test"))  # same code as at set-up: refused
+        self.send_code(again, self.code("doc@t.test"))
         if int(time.time() // 30) == used:
             self.assertFalse(self.inside(again))
         again, _ = self.password_step()
@@ -129,9 +127,9 @@ class TwoFactorTest(Base):
         c, _ = self.password_step()
         for _ in range(5):
             self.send_code(c, "abcdef")
-        self.send_code(c, codes[0])  # even a right one now has to wait
+        self.send_code(c, codes[0])
         self.assertFalse(self.inside(c))
-        c, _ = self.password_step()  # starting again does not reset the count
+        c, _ = self.password_step()
         self.send_code(c, codes[0])
         self.assertFalse(self.inside(c))
 
@@ -210,9 +208,9 @@ class MailTest(Base):
         self.assertTrue(self.inside(self.a))
         r = self.post(c, path, new=NEW, again=NEW)
         self.assertIn("/login", r.headers["Location"])
-        self.assertFalse(self.inside(self.a))  # every device is signed out
+        self.assertFalse(self.inside(self.a))
         self.assertEqual(self.post(self.app.test_client(), "/login", email="a@t.test", password=NEW).status_code, 302)
-        self.assertIn("/forgot", c.get(path).headers["Location"])  # used up
+        self.assertIn("/forgot", c.get(path).headers["Location"])
         self.assertIn("was changed", self.mails[-1][1])
 
     def test_unknown_and_known_addresses_get_the_same_answer(self):
@@ -254,14 +252,14 @@ class MailTest(Base):
         self.post(self.a, "/labs", test_type="Blood test", file=(io.BytesIO(b"%PDF-1.4 x"), "r.pdf"))
         self.post(self.doc, "/records/lab/1/status", stage="completed", note="Positive for dengue")
         self.assertEqual((self.mails, self.texts), ([], []))
-        self.post(self.a, "/account", action="alerts", sms_alerts="1")  # no number yet
+        self.post(self.a, "/account", action="alerts", sms_alerts="1")
         self.assertEqual(self.db("SELECT sms_alerts FROM users WHERE email='a@t.test'")[0][0], 0)
         self.db("UPDATE users SET phone='0917 123 4567' WHERE email='a@t.test'")
         self.post(self.a, "/account", action="alerts", sms_alerts="1", email_alerts="1")
         for note in ("Positive for dengue", "Again"):
             self.post(self.doc, "/records/lab/1/status", stage="wrong", note=note)
             self.post(self.doc, "/records/lab/1/status", stage="completed", note=note)
-        self.assertEqual([m[0] for m in self.mails], ["a@t.test"])  # not one for every change
+        self.assertEqual([m[0] for m in self.mails], ["a@t.test"])
         self.assertEqual([t[0] for t in self.texts], ["09171234567"])
         sent = self.mails[0][1] + self.mails[0][2] + self.texts[0][1]
         for private in ("dengue", "Laboratory", "Blood", "a@t.test", "completed"):
@@ -329,7 +327,7 @@ class RecordsTest(Base):
 
     def test_verified_name_is_locked_and_existing_accounts_are_marked(self):
         self.load()
-        self.assertEqual(self.db("SELECT verified FROM users WHERE email='a@t.test'")[0][0], 0)  # name is just "a"
+        self.assertEqual(self.db("SELECT verified FROM users WHERE email='a@t.test'")[0][0], 0)
         self.assertTrue(self.join("2026-100", "Maria Dela Cruz"))
         c = self.app.test_client()
         self.post(c, "/login", email="n@t.test", password=NEW)
@@ -338,7 +336,7 @@ class RecordsTest(Base):
         page = self.admin.get("/admin/records").get_data(as_text=True)
         self.assertIn("3 records loaded", page)
         self.assertIn("ID not matched", self.admin.get(f"/admin/users/{self.uid('b@t.test')}").get_data(as_text=True))
-        self.post(self.admin, "/admin/records", action="clear")  # no tick
+        self.post(self.admin, "/admin/records", action="clear")
         self.assertEqual(self.db("SELECT COUNT(*) FROM school_records")[0][0], 3)
         self.post(self.admin, "/admin/records", action="clear", sure="1")
         self.assertEqual(self.db("SELECT COUNT(*) FROM school_records")[0][0], 0)
@@ -395,7 +393,7 @@ class FileCheckTest(Base):
         self.assertIn("too large", virusscan.pdf_problem(b"%PDF-1.7\n" + tiny * 150_000))
         virusscan.pdf_problem(b"%PDF-1.7\n" + b"stream\n" * 400_000)
         self.assertLess(time.time() - started, 20)
-        hidden = zlib.compress(os.urandom(50_000) + b" /JavaScript ")  # longer than one step of unpacking
+        hidden = zlib.compress(os.urandom(50_000) + b" /JavaScript ")
         self.assertIn("script", virusscan.pdf_problem(b"%PDF-1.7\nstream\n" + hidden + b"\nendstream"))
 
     def test_ordinary_pdfs_are_accepted(self):
@@ -419,7 +417,7 @@ class FileCheckTest(Base):
             self.assertEqual(self.send(pdf()), 1)
 
     def test_a_missing_or_broken_antivirus(self):
-        with self.scanner(2):  # could not scan
+        with self.scanner(2):
             self.assertEqual(self.send(pdf()), 1)
             with mock.patch.dict(os.environ, {"PORTAL_SCANNER": "require"}):
                 self.assertEqual(self.send(pdf()), 1)

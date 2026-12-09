@@ -1,9 +1,3 @@
-"""Clinic statistics, and the alerts that tell the team something needs attention.
-
-Statistics only count: how many visits, which diagnoses, how much medicine. They show no names.
-Alerts are worked out when the page is opened from the records the portal already keeps (the activity log,
-the waiting lists, the medicine stock, the backups), so there is nothing to set up and nothing to forget.
-"""
 import os
 import time
 from datetime import date, timedelta
@@ -16,17 +10,15 @@ import clock
 LEVELS = {"high": 0, "warn": 1, "info": 2}
 SHOWN_ON_DASHBOARD = 4
 MOST_DAYS = 366 * 5
-KEEP = 60  # seconds an answer is reused, so a busy dashboard does not ask the database every time
+KEEP = 60
 
 
 def month_start(day, back):
-    """The first day of the month `back` months before this one's."""
     index = day.year * 12 + day.month - 1 - back
     return date(index // 12, index % 12 + 1, 1)
 
 
 def parse_range(args, today):
-    """(start, end) as dates from ?start= and ?end=, the last 30 days when missing or wrong."""
     try:
         end = date.fromisoformat(args.get("end", "")[:10]) if args.get("end") else today
         start = date.fromisoformat(args.get("start", "")[:10]) if args.get("start") else end - timedelta(days=29)
@@ -45,7 +37,6 @@ def register(app, h):
     def between(column):
         return f"substr({column},1,10) BETWEEN ? AND ?"
 
-    # ------------------------------------------------------------ statistics
     def count(sql, *args):
         return h.one(sql, *args)["n"]
 
@@ -97,14 +88,13 @@ def register(app, h):
                                diagnoses=diagnoses, courses=courses, purposes=purposes, medicines=medicines,
                                low=low, monthly=monthly, top=top, today=today.isoformat())
 
-    # ------------------------------------------------------------ alerts
     def alert(level, title, detail, endpoint="", **args):
         return {"level": level, "title": title, "detail": detail, "endpoint": endpoint, "args": args}
 
     def security_alerts(now):
         found = []
         last = h.one("SELECT COALESCE(MAX(id),0) n FROM logs")["n"]
-        floor = max(last - 20000, 0)  # the recent end of the log only: it grows for years
+        floor = max(last - 20000, 0)
         hour = (now - timedelta(hours=1)).strftime("%Y-%m-%d %H:%M:%S")
         day = (now - timedelta(days=1)).strftime("%Y-%m-%d %H:%M:%S")
         week = (now - timedelta(days=7)).strftime("%Y-%m-%d %H:%M:%S")

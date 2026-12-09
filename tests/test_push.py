@@ -1,4 +1,3 @@
-"""Device notifications: signing, who gets one, and when a device stops getting them."""
 import base64, json, re, sqlite3, os, time, unittest
 from unittest import mock
 
@@ -44,7 +43,6 @@ class PushTest(PortalBase):
         return c.post(path, data={"csrf": self.token(c, "/account")})
 
     def tell(self, *mails):
-        """Send an in-app notification, as the rest of the portal does."""
         ids = [self.db("SELECT id FROM users WHERE email=?", m)[0][0] for m in mails]
         with self.app.test_request_context():
             self.app.preprocess_request()
@@ -89,14 +87,14 @@ class PushTest(PortalBase):
         public = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), raw(key))
         sig = raw(signature)
         public.verify(encode_dss_signature(int.from_bytes(sig[:32], "big"), int.from_bytes(sig[32:], "big")),
-                      f"{head}.{claims}".encode(), ec.ECDSA(hashes.SHA256()))  # raises if wrong
+                      f"{head}.{claims}".encode(), ec.ECDSA(hashes.SHA256()))
         self.assertEqual(json.loads(raw(head)), {"typ": "JWT", "alg": "ES256"})
         claims = json.loads(raw(claims))
         self.assertEqual(claims["aud"], "https://fcm.googleapis.com")
         self.assertTrue(time.time() < claims["exp"] <= time.time() + 86400)
         self.assertTrue(claims["sub"].startswith("https://"))
-        self.tell("a@t.test")  # again within a minute: not repeated
-        self.tell("doc@t.test")  # someone without a device
+        self.tell("a@t.test")
+        self.tell("doc@t.test")
         self.assertEqual(self.sent.call_count, 1)
 
     def test_the_key_stays_the_same_after_a_restart(self):
@@ -108,7 +106,7 @@ class PushTest(PortalBase):
         doctor = self.login("doc@t.test")
         self.subscribe(doctor, LAPTOP)
         self.post(self.a, "/labs", test_type="CBC", file=(png(), "r.png"))
-        self.assertEqual([c.args[0] for c in self.sent.call_args_list], [LAPTOP])  # not the sender
+        self.assertEqual([c.args[0] for c in self.sent.call_args_list], [LAPTOP])
 
     def test_gone_subscriptions_are_removed_and_failures_do_not_break_pages(self):
         self.subscribe(self.a)
@@ -137,10 +135,9 @@ class PushTest(PortalBase):
 
     def test_it_stays_after_the_session_ends_but_not_for_the_next_person(self):
         self.subscribe(self.a)
-        self.db("DELETE FROM sessions")  # timed out
+        self.db("DELETE FROM sessions")
         self.tell("a@t.test")
         self.assertEqual(self.sent.call_count, 1)
-        # someone else signs in on the same browser
         self.a.get("/login")
         self.post(self.a, "/login", email="doc@t.test", password=PW)
         self.assertEqual(self.owners(), [])
@@ -175,7 +172,7 @@ class PushTest(PortalBase):
     def test_at_most_ten_devices(self):
         for n in range(12):
             self.subscribe(self.a, f"{PHONE}-{n}")
-            self.a.delete_cookie(push.COOKIE)  # a different browser each time
+            self.a.delete_cookie(push.COOKIE)
         self.assertEqual(len(self.owners()), push.MOST_DEVICES)
         self.assertIn(("a@t.test", f"{PHONE}-11"), self.owners())
 

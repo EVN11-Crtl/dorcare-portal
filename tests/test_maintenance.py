@@ -1,4 +1,3 @@
-"""Automatic backups, clean-up and the System status page."""
 import io
 import os
 import time
@@ -64,7 +63,7 @@ class MaintenanceTest(Base):
         self.post(self.a, "/labs", test_type="Blood", file=(io.BytesIO(b"%PDF-1.4 x"), "r.pdf"))
         used = self.db("SELECT file FROM labs")[0][0]
         self.assertTrue(used)
-        os.utime(os.path.join(self.uploads, used), (time.time() - 90 * 86400,) * 2)  # old, but a record uses it
+        os.utime(os.path.join(self.uploads, used), (time.time() - 90 * 86400,) * 2)
         lonely = self.old_file("lonely.png", 30)
         fresh = self.old_file("fresh.png", 1)
         self.assertEqual(maintenance.clean_uploads(self.dir, self.store.connect, dry_run=True)[0], 1)
@@ -82,7 +81,7 @@ class MaintenanceTest(Base):
         maintenance.clear_expired(self.store.connect)
         for table in ("reset_tokens", "email_tokens", "login_blocks"):
             self.assertEqual(self.db(f"SELECT COUNT(*) FROM {table}")[0][0], 0, table)
-        self.assertTrue(self.inside(self.a))  # a current session is kept
+        self.assertTrue(self.inside(self.a))
 
     def test_the_scheduler_backs_up_once_a_day_and_not_twice(self):
         s = maintenance.Scheduler(self.app, self.store)
@@ -93,7 +92,7 @@ class MaintenanceTest(Base):
         self.assertEqual(len(maintenance.backups(self.dir)), 1)
         newest = maintenance.backups(self.dir)[0][0]
         os.utime(newest, (time.time() - 30 * 3600,) * 2)
-        time.sleep(1.1)  # file names carry the second
+        time.sleep(1.1)
         s.once()
         self.assertEqual(len(maintenance.backups(self.dir)), 2)
         self.assertFalse(os.path.exists(os.path.join(self.dir, "maintenance.lock")))

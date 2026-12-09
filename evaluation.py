@@ -1,4 +1,3 @@
-"""The AI accuracy report page, and its numbers as a CSV file."""
 import csv
 import io
 
@@ -30,7 +29,6 @@ def register(app, h):
     @app.route("/evaluation/export.csv")
     @h.need(*h.desk_roles)
     def evaluation_export():
-        """One line per checked prescription. No names or ID numbers: only the record number."""
         rows, _ = figures()
         out = io.StringIO()
         w = csv.writer(out)

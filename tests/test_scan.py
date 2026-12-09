@@ -1,4 +1,3 @@
-"""Faults found by scanning the whole portal, so they stay fixed."""
 import json
 import os
 import sqlite3
@@ -27,7 +26,7 @@ class ScanTest(test_portal.PortalBase):
         self.post(self.a, "/certificates", purpose="OJT")
         later = clock.today() + timedelta(days=30)
         self.post(self.doc, "/certificates/1", action="approve", remarks="Fit",
-                  valid_until=later.strftime("%Y%m%d"))  # also a valid ISO spelling
+                  valid_until=later.strftime("%Y%m%d"))
         con = sqlite3.connect(os.path.join(self.tmp.name, "portal.db"))
         data = json.loads(con.execute("SELECT data FROM certs WHERE id=1").fetchone()[0])
         con.close()
@@ -39,13 +38,13 @@ class ScanTest(test_portal.PortalBase):
         lines = [line for part in certificates.body(data) for line in part]
         width = certificates.A4[0] - 120
         self.assertLessEqual(max(stringWidth(line, "Helvetica", 11) for line in lines), width)
-        self.assertEqual("".join(lines).count("x"), 900)  # nothing was cut away
-        self.assertIn("", lines)  # a blank line stays a blank line
+        self.assertEqual("".join(lines).count("x"), 900)
+        self.assertIn("", lines)
 
     def test_portal_keeps_philippine_time_on_any_server(self):
         expected = datetime.now(timezone.utc).replace(tzinfo=None) + timedelta(hours=8)
         self.assertLess(abs((clock.now() - expected).total_seconds()), 5)
-        for name in os.listdir(BASE):  # nothing may read the server's own clock
+        for name in os.listdir(BASE):
             if name.endswith(".py") and name != "clock.py":
                 with open(os.path.join(BASE, name), encoding="utf-8") as f:
                     self.assertNotRegex(f.read(), r"datetime\.now\(\)|date\.today\(\)|utcnow", name)

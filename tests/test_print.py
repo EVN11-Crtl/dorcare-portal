@@ -1,4 +1,3 @@
-"""The print buttons: PDFs download by default and open in the browser with ?view=1 so they can be printed."""
 from tests.test_clinic import ClinicBase
 
 

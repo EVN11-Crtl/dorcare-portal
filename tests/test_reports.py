@@ -1,4 +1,3 @@
-"""The "Report a problem" note to the administrator."""
 from tests.test_clinic import ClinicBase
 from tests.test_portal import PW
 

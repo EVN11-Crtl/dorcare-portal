@@ -1,4 +1,3 @@
-"""The things that keep the portal quick: compression, browser caching, indexes and short pages."""
 import gzip
 import io
 import os
@@ -9,10 +8,10 @@ import unittest
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from test_portal import PortalBase  # noqa: E402  (a made-up clinic with accounts to sign in with)
+from test_portal import PortalBase
 
-import database  # noqa: E402
-import security  # noqa: E402
+import database
+import security
 
 GZIP = {"Accept-Encoding": "gzip"}
 
@@ -38,8 +37,8 @@ class DeliveryTest(PortalBase):
         r = c.get("/login", headers=GZIP)
         self.assertEqual((r.headers["Content-Encoding"], r.headers["Cache-Control"]), ("gzip", "no-store"))
         self.assertIn(b"<form", gzip.decompress(r.data))
-        self.assertNotIn("Content-Encoding", c.get("/login?q=x", headers=GZIP).headers)  # BREACH
-        self.assertNotIn("Content-Encoding", c.get("/login").headers)  # the browser did not ask
+        self.assertNotIn("Content-Encoding", c.get("/login?q=x", headers=GZIP).headers)
+        self.assertNotIn("Content-Encoding", c.get("/login").headers)
 
 
 class DatabaseSpeedTest(PortalBase):
@@ -56,7 +55,6 @@ class DatabaseSpeedTest(PortalBase):
             self.assertIn(name, have)
             self.assertIn(f"EXISTS {name} ON portal.", cloud)
         self.assertEqual(mode, "wal")
-        # a new column in users must be added to the sign-in check too
         self.assertEqual(columns - set(security.ACCOUNT), {"photo", "signature"})
 
 
@@ -99,7 +97,7 @@ class ShortPageTest(PortalBase):
             with Image.open(io.BytesIO(self.a.get(path).data)) as im:
                 self.assertEqual(im.size, size)
         with Image.open(io.BytesIO(self.a.get("/id/card.png").data)) as card:
-            red, green, _ = card.convert("RGB").getpixel((106, 242))  # inside the photo circle
+            red, green, _ = card.convert("RGB").getpixel((106, 242))
         self.assertGreater(red - green, 100)
 
 

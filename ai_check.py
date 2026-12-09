@@ -1,4 +1,3 @@
-"""Test the AI reader without the website:  python ai_check.py [photo.jpg]"""
 import json
 import os
 import sys
@@ -20,7 +19,6 @@ USER_AGENT = (
 
 
 def _load_env_files() -> None:
-    """Load key=value pairs from instance/ai.env or .env without overriding existing env vars."""
     for env_path in ENV_CANDIDATES:
         if not env_path.exists():
             continue
@@ -39,12 +37,10 @@ def _load_env_files() -> None:
 
 
 def _ensure_user_agent_env() -> None:
-    """Ensure User-Agent is set in environment if needed by HTTP clients."""
     os.environ.setdefault("USER_AGENT", USER_AGENT)
 
 
 def sample() -> str:
-    """Generate a sample prescription image for testing."""
     image = Image.new("RGB", (900, 400), "white")
     draw = ImageDraw.Draw(image)
     lines = (
@@ -71,7 +67,7 @@ def main() -> int:
     if not state.get("ok"):
         return 1
 
-    if sys.argv[1:] == ["models"]:  # which model names does the main service offer?
+    if sys.argv[1:] == ["models"]:
         import requests
         cfg = ai_reader.settings()
         for one in (cfg, cfg.get("backup")):

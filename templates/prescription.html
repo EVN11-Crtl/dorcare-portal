@@ -95,7 +95,7 @@
   {% elif r.reviewer_id %}
     <p class="notice">A clinician is revising this reading. You will see it once it is completed.</p>
   {% elif office or (r.engine == 'ai' and (draft or r.raw_text)) %}
-    {# shown at once, always labelled as unchecked; what the AI could not read is not shown as a guess #}
+
     {% if too_unclear and not office %}
     <p class="notice bad"><b>Too hard to read.</b> The AI could not clearly read {{ hard }} of the {{ draft|length }} medicines, so it is not showing any of them. Do not take any medicine based on a guess. {% if r.shared_at %}The clinic has your photo and will read it.{% else %}Press <b>Share with Clinic for Verification</b> so a nurse or doctor can read it.{% endif %}</p>
     {% else %}

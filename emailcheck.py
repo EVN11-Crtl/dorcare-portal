@@ -1,9 +1,3 @@
-"""Email check at sign-up: a link sent to the new account's email proves the person can read it.
-
-It only applies when the portal can send email. Accounts made before this existed, accounts made by the
-administrator and every account on a portal without email are treated as checked, so nobody is locked out.
-Until the link is opened, a patient account can only see the "check your email" page.
-"""
 import hashlib
 import secrets
 from datetime import timedelta
@@ -14,7 +8,6 @@ import clock
 import security
 
 LASTS = timedelta(hours=24)
-# pages an account that has not checked its email may still open
 OPEN = {"verify_email_page", "verify_email_resend", "verify_email_change", "verify_email_link", "logout", "privacy", "static",
         "manifest", "service_worker", "healthz", "notification_count"}
 
@@ -25,7 +18,7 @@ def migrate(conn):
 
 
 def digest(token):
-    return hashlib.sha256(token.encode()).hexdigest()  # the database never holds a usable link
+    return hashlib.sha256(token.encode()).hexdigest()
 
 
 def register(app, h, outbox):
@@ -36,14 +29,13 @@ def register(app, h, outbox):
         token = secrets.token_urlsafe(32)
         h.run("DELETE FROM email_tokens WHERE user_id=? OR created<?", uid, oldest())
         h.run("INSERT INTO email_tokens(token,user_id,created) VALUES(?,?,?)", digest(token), uid, h.now())
-        base = app.config["BASE_URL"] or request.url_root.rstrip("/")  # host names are checked
+        base = app.config["BASE_URL"] or request.url_root.rstrip("/")
         outbox.later(outbox.send_mail, email, "Confirm your DOrCare email",
                      "Open this link to confirm your email and start using DOrCare:\n"
                      f"{base}{url_for('verify_email_link', token=token)}\n\n"
                      "The link works for 24 hours. If you did not create an account, ignore this message.\n")
 
     def start(uid, email):
-        """Called right after a person signs up. Returns True when a link was sent."""
         if not outbox.mail_ready():
             return False
         h.run("UPDATE users SET email_ok=0 WHERE id=?", uid)
@@ -52,7 +44,7 @@ def register(app, h, outbox):
 
     @app.before_request
     def hold_until_checked():
-        u = g.get("user")  # load_user ran first: it was registered earlier
+        u = g.get("user")
         if u and not u["email_ok"] and u["role"] in h.patient_roles and request.endpoint not in OPEN:
             return redirect(url_for("verify_email_page"))
 
@@ -80,7 +72,6 @@ def register(app, h, outbox):
     @app.post("/verify-email/change")
     @h.need()
     def verify_email_change():
-        """A typo in the email must not lock a person out: they can correct it until it is confirmed."""
         if g.user["email_ok"]:
             return redirect(url_for("home"))
         email = request.form.get("email", "").strip().lower()[:200]

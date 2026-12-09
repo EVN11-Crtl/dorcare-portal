@@ -1,4 +1,3 @@
-"""e-Prescriptions written by the clinic doctor."""
 import re
 import unittest
 from datetime import timedelta
@@ -38,11 +37,11 @@ class ErxTest(test_portal.PortalBase):
     def test_patient_downloads_verifies_and_sees_cancellation(self):
         self.assertEqual(self.issue().status_code, 302)
         self.assertIn(b"RX-", self.a.get("/erx").data)
-        self.assertNotIn(b"RX-", self.a.get("/prescriptions").data)  # the AI reader is a separate thing
+        self.assertNotIn(b"RX-", self.a.get("/prescriptions").data)
         self.assertNotIn(b"RX-", self.b.get("/erx").data)
         self.assertEqual(self.a.get("/notifications/count").get_json()["waiting"]["erx"], 1)
         self.assertEqual(self.a.get("/erx/1").status_code, 200)
-        self.assertEqual(self.a.get("/notifications/count").get_json()["waiting"]["erx"], 0)  # opened
+        self.assertEqual(self.a.get("/notifications/count").get_json()["waiting"]["erx"], 0)
         self.assertEqual(self.b.get("/erx/1").status_code, 404)
         self.assertEqual(self.b.get("/erx/1/pdf").status_code, 404)
         self.assertTrue(self.a.get("/erx/1/pdf").data.startswith(b"%PDF"))
@@ -62,7 +61,7 @@ class ErxTest(test_portal.PortalBase):
 
     def test_doctor_finds_the_patient_and_the_desk_page_lists_them(self):
         for who in (self.doc, self.admin):
-            self.assertIn("/erx/new", who.get("/").get_data(as_text=True))  # the button on the dashboard
+            self.assertIn("/erx/new", who.get("/").get_data(as_text=True))
             found = who.get("/erx/new", query_string={"q": self.name}).get_data(as_text=True)
             self.assertIn(f"/erx/new/{self.patient}", found)
         for who in (self.nurse, self.a):
@@ -101,7 +100,7 @@ class ErxTest(test_portal.PortalBase):
         self.assertEqual(self.b.get("/erx/1/png").status_code, 404)
         self.assertEqual(self.app.test_client().get("/erx/1/png").status_code, 302)
         self.post(self.doc, "/erx/1", reason="Wrong", password=PW)
-        self.assertEqual(self.a.get("/erx/1/png").status_code, 200)  # a cancelled one still downloads, marked cancelled
+        self.assertEqual(self.a.get("/erx/1/png").status_code, 200)
 
 
 if __name__ == "__main__":

@@ -1,4 +1,3 @@
-"""The health record page and the print buttons."""
 from tests.test_clinic import ClinicBase
 from tests.test_portal import png
 

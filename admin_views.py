@@ -1,4 +1,3 @@
-"""Admin side: dashboard, submissions by category, activity log and user management."""
 import csv
 import io
 import os
@@ -30,14 +29,12 @@ def csv_file(name, header, rows):
     writer.writerow(header)
     for row in rows:
         cells = ["" if c is None else str(c) for c in row]
-        # stop spreadsheet programs from running typed text as a formula
         writer.writerow(["'" + c if c and c[0] in "=+-@\t\r" else c for c in cells])
     return send_file(io.BytesIO(out.getvalue().encode("utf-8-sig")), mimetype="text/csv",
                      as_attachment=True, download_name=name)
 
 
 def where(filters):
-    """filters: [(sql, value)] -> (clause, args), skipping empty values."""
     used = [(sql, value) for sql, value in filters if value]
     clause = " WHERE " + " AND ".join(sql for sql, _ in used) if used else ""
     return clause, [v for sql, value in used for v in [value] * sql.count("?")]
@@ -47,7 +44,6 @@ def like(text):
     return f"%{text.strip()}%" if text.strip() else ""
 
 
-# staff history screens leave out entries about a prescription its owner has not shared (yet)
 NOT_PRIVATE = ("NOT EXISTS(SELECT 1 FROM prescriptions p WHERE p.shared_at IS NULL AND p.user_id=l.user_id AND "
                "(l.action='Uploaded prescription photo #'||p.id OR l.action LIKE 'Prescription #'||p.id||' %'))")
 
@@ -57,7 +53,7 @@ def dashboard(h):
     counted = {kind: {s: 0 for s in STAGES} for kind in KINDS}
     for r in h.q(f"SELECT kind, stage, COUNT(*) n FROM ({ALL}) GROUP BY kind, stage"):
         counted[r["kind"]][r["stage"]] = r["n"]
-    categories = [{"kind": kind, "stages": counted[kind],  # each category is listed on its own, never mixed
+    categories = [{"kind": kind, "stages": counted[kind],
                    "queue": h.q(ALL + " WHERE s.kind=? AND s.stage='pending' ORDER BY s.created LIMIT 5", kind)}
                   for kind in KINDS]
     totals = h.one("SELECT (SELECT COUNT(*) FROM chats WHERE status='requested') AS requests, "
@@ -122,7 +118,7 @@ def register(app, h):
     def ai_test():
         outcome = None
         if request.method == "POST":
-            path = ai_check.sample()  # made-up text, safe to send
+            path = ai_check.sample()
             started = time.time()
             try:
                 result = ai_reader.read_prescription(path)
@@ -178,7 +174,7 @@ def register(app, h):
         clause, args = where([
             ("(name LIKE ? OR id_number LIKE ? OR email LIKE ? OR course LIKE ?)", like(a.get("q", ""))),
             ("role=?", a.get("role", "")),
-            ("(erased_at IS NULL OR erased_at='')", "x"),  # erased accounts keep no personal details to manage
+            ("(erased_at IS NULL OR erased_at='')", "x"),
             ("active=?", {"active": "1", "disabled": "0"}.get(a.get("state", ""), ""))])
         total = h.one("SELECT COUNT(*) n FROM users" + clause, *args)["n"]
         pages = max((total + 49) // 50, 1)
@@ -222,7 +218,7 @@ def register(app, h):
                 flash("Email marked as confirmed. They can use the portal now.")
             elif action == "toggle":
                 h.run("UPDATE users SET active=1-active WHERE id=?", uid)
-                h.end_sessions(uid)  # a disabled account is signed out at once and stays out
+                h.end_sessions(uid)
                 h.log(uid, "Account disabled by administrator" if u["active"] else "Account enabled by administrator")
                 flash("Account updated.")
             elif action == "password":

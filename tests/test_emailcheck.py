@@ -1,4 +1,3 @@
-"""Email check at sign-up."""
 import re
 
 from test_features import Base
@@ -25,7 +24,7 @@ class EmailCheckTest(Base):
 
     def sign_in_held(self, c, email="new@t.test"):
         self.post(c, "/login", email=email, password=PW)
-        c.get("/verify-email")  # the page every held account lands on carries the form token
+        c.get("/verify-email")
 
     def link(self):
         return re.search(r"/verify-email/[\w-]+", self.mails[-1][2]).group()
@@ -43,14 +42,14 @@ class EmailCheckTest(Base):
         c, r = self.signup()
         self.assertEqual(self.db("SELECT email_ok FROM users WHERE email='new@t.test'")[0][0], 0)
         self.assertEqual(self.mails[0][0], "new@t.test")
-        self.assertNotIn(self.link().split("/")[-1], str(self.db("SELECT * FROM email_tokens")))  # only a hash is kept
+        self.assertNotIn(self.link().split("/")[-1], str(self.db("SELECT * FROM email_tokens")))
         self.post(c, "/login", email="new@t.test", password=PW)
         for path in ("/", "/labs", "/prescriptions", "/certificates", "/chat", "/consultations", "/account"):
             r = c.get(path)
             self.assertEqual((r.status_code, r.headers.get("Location", "").endswith("/verify-email")), (302, True), path)
         page = c.get("/verify-email").get_data(as_text=True)
         self.assertIn("Check your email", page)
-        self.assertNotIn("Laboratory", page)  # no menu to wander into
+        self.assertNotIn("Laboratory", page)
         self.assertIn("Send a new link", page)
 
     def test_the_link_works_once_and_opens_the_portal(self):
@@ -62,7 +61,7 @@ class EmailCheckTest(Base):
         self.assertEqual(r.status_code, 302)
         self.assertEqual(self.db("SELECT email_ok FROM users WHERE email='new@t.test'")[0][0], 1)
         self.assertEqual(c.get("/").status_code, 200)
-        r = self.app.test_client().get(path)  # used up
+        r = self.app.test_client().get(path)
         self.assertIn("/login", r.headers["Location"])
         self.assertEqual(self.db("SELECT COUNT(*) FROM email_tokens")[0][0], 0)
 
@@ -86,7 +85,7 @@ class EmailCheckTest(Base):
         self.assertEqual(len(self.mails), 3)
         self.assertNotEqual(self.link(), first)
         self.assertIn("/login", self.app.test_client().get(first).headers["Location"])
-        self.post(c, "/verify-email/resend")  # the third resend is the last one in an hour
+        self.post(c, "/verify-email/resend")
         self.assertEqual(len(self.mails), 4)
         self.post(c, "/verify-email/resend")
         self.assertEqual(len(self.mails), 4)
@@ -96,7 +95,7 @@ class EmailCheckTest(Base):
         c, _ = self.signup("typo@t.tset")
         self.sign_in_held(c, "typo@t.tset")
         self.post(c, "/verify-email/change", email="not an email")
-        self.post(c, "/verify-email/change", email="a@t.test")  # somebody else's
+        self.post(c, "/verify-email/change", email="a@t.test")
         self.assertEqual(self.db("SELECT COUNT(*) FROM users WHERE email='typo@t.tset'")[0][0], 1)
         self.post(c, "/verify-email/change", email="right@t.test")
         self.assertEqual(self.mails[-1][0], "right@t.test")
@@ -106,7 +105,7 @@ class EmailCheckTest(Base):
 
     def test_clinic_staff_and_old_accounts_are_never_held(self):
         self.box.save("mail.env", MAIL)
-        self.assertEqual(self.db("SELECT MIN(email_ok) FROM users")[0][0], 1)  # made by the administrator
+        self.assertEqual(self.db("SELECT MIN(email_ok) FROM users")[0][0], 1)
         self.assertEqual(self.a.get("/").status_code, 200)
         self.assertEqual(self.doc.get("/").status_code, 200)
 

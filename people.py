@@ -1,4 +1,3 @@
-"""Account page, ID card and photo, QR scanner, attendance, a person's page, and the home page."""
 import io
 import os
 
@@ -20,7 +19,6 @@ def register(app, h):
     q, one, run, log, need, now = h.q, h.one, h.run, h.log, h.need, h.now
     box, limits, confirm_password, whole_user = h.box, h.limits, h.confirm_password, h.whole_user
     COURSES = h.courses
-    # ---- account, ID card ----
     def account_changed(what):
         if g.user["role"] != "admin":
             notify.send(h, notify.admins(h), f"{g.user['name']} updated {what}",
@@ -47,7 +45,7 @@ def register(app, h):
                     flash("Password changed. Other devices have been signed out.")
             elif action == "profile":
                 name = form.get("name", "").strip()[:100]
-                if g.user["verified"]:  # it was matched with the university's records
+                if g.user["verified"]:
                     name = g.user["name"]
                 email = form.get("email", "").strip().lower()[:200]
                 refused = confirm_password(form.get("current", "")) if email != g.user["email"] else ""
@@ -67,11 +65,11 @@ def register(app, h):
                     run(f"UPDATE users SET name=?,email=?,course=?,{','.join(c + '=?' for c in PROFILE)} WHERE id=?",
                         name, email, course, *values, uid)
                     log(uid, "Updated personal information")
-                    if email != g.user["email"]:  # a link sent to the old address must stop working
+                    if email != g.user["email"]:
                         run("DELETE FROM reset_tokens WHERE user_id=?", uid)
                     if name != g.user["name"]:
                         log(uid, f"Changed name from {g.user['name']} to {name}")
-                    if limits.allow(("told admin", uid), 5, 3600):  # saving over and over must not flood the bell
+                    if limits.allow(("told admin", uid), 5, 3600):
                         account_changed("their personal information")
                     flash("Personal information saved.")
             elif action == "alerts":
@@ -109,7 +107,6 @@ def register(app, h):
     @app.route("/id/card.png")
     @need()
     def my_card():
-        # the same picture is shown on screen and downloaded
         return send_file(idcard.card_png(whole_user()), mimetype="image/png",
                          as_attachment="download" in request.args, download_name="dorsu-clinic-id.png")
 
@@ -128,14 +125,13 @@ def register(app, h):
         if not row or not row["photo"]:
             abort(404)
         picture = io.BytesIO(row["photo"])
-        if request.args.get("s") == "small":  # the little round one in the menu, on every page
+        if request.args.get("s") == "small":
             with Image.open(picture) as im:
                 picture = io.BytesIO()
                 im.resize((96, 96), Image.LANCZOS).save(picture, "JPEG", quality=85)
             picture.seek(0)
         return send_file(picture, mimetype="image/jpeg")
 
-    # ---- QR scanner and attendance ----
     def find_person(code):
         code = code.strip()
         if code.startswith(idcard.PREFIX):
@@ -223,12 +219,10 @@ def register(app, h):
     @app.route("/keepalive")
     @need()
     def keepalive():
-        """One tap on "Stay signed in": any normal request renews the session; this one sends nothing back."""
         return ("", 204, {"Cache-Control": "no-store"})
 
     @app.route("/healthz")
     def healthz():
-        """For uptime monitors: 200 when the database answers, 503 when it does not. Shows nothing private."""
         try:
             one("SELECT 1 AS ok")
         except Exception:
@@ -237,14 +231,13 @@ def register(app, h):
 
     @app.route("/privacy")
     def privacy():
-        """The public Privacy Notice. The officer's name, email and the keeping period come from the host's settings."""
         return render_template("privacy.html", retention=os.environ.get("PORTAL_RETENTION", "").strip(),
                                dpo={"name": os.environ.get("PORTAL_DPO_NAME", "").strip(),
                                     "email": os.environ.get("PORTAL_DPO_EMAIL", "").strip()})
 
     @app.route("/")
     def home():
-        if not g.user:  # visitors meet the portal first, then sign in
+        if not g.user:
             return render_template("landing.html")
         if g.user["role"] in DESK_ROLES:
             return render_template("dashboard.html", d=admin_views.dashboard(h))

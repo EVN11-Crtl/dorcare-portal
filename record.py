@@ -1,19 +1,14 @@
-"""One page that gathers a person's whole story with the clinic, newest first.
-
-The clinic desk opens it from a person's page. A patient has the same page for themselves.
-"""
 import json
 
 from flask import abort, g, render_template
 
 import clock
 
-LIMIT = 60  # per kind: a page, not an archive
+LIMIT = 60
 
 
 def register(app, h):
     def build(uid, own):
-        # a prescription photo reaches the clinic only after its owner shares it
         shared = "" if own else " AND shared_at IS NOT NULL"
         events = []
         for v in h.q("SELECT id, visited, complaint, diagnosis, followup FROM visits WHERE user_id=? "

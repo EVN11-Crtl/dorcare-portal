@@ -1,4 +1,3 @@
-"""DOrCare, the DOrSU Health and Wellness portal. Run: python app.py  (see README.md)."""
 import sys
 
 if sys.version_info < (3, 10):
@@ -75,9 +74,7 @@ CREATE TABLE IF NOT EXISTS logs(id INTEGER PRIMARY KEY, user_id INTEGER, actor_i
 """
 
 
-
 def load_courses():
-    """[(heading, [course, ...]), ...] from data/courses.txt, which the university can edit."""
     groups = []
     with open(os.path.join(BASE, "data", "courses.txt"), encoding="utf-8-sig") as f:
         for line in map(str.strip, f):
@@ -93,8 +90,7 @@ COURSES = {course for _, names in COURSE_GROUPS for course in names}
 
 
 def migrate(conn):
-    """Create tables and add newer columns, keeping data from earlier versions."""
-    conn.execute("PRAGMA journal_mode=WAL")  # people can keep reading while someone else saves
+    conn.execute("PRAGMA journal_mode=WAL")
     conn.executescript(SCHEMA + """
 CREATE TABLE IF NOT EXISTS attendance(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id),
  purpose TEXT, time_in TEXT, time_out TEXT, recorded_by INTEGER REFERENCES users(id));
@@ -115,7 +111,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS one_open_visit ON attendance(user_id) WHERE ti
               "labs": ["ai TEXT", "ai_note TEXT DEFAULT ''"]}
     wanted["prescriptions"].append("ai_state TEXT DEFAULT 'done'")
     wanted["labs"].append("ai_state TEXT DEFAULT 'done'")
-    wanted["prescriptions"].append("ai_ok INTEGER DEFAULT 0")  # may be sent to the online AI
+    wanted["prescriptions"].append("ai_ok INTEGER DEFAULT 0")
     wanted["labs"].append("ai_ok INTEGER DEFAULT 0")
     wanted["logs"] = ["ip TEXT DEFAULT ''"]
     for table in ("labs", "prescriptions", "certs"):
@@ -130,7 +126,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS one_open_visit ON attendance(user_id) WHERE ti
  prescription_id INTEGER NOT NULL REFERENCES prescriptions(id), editor_id INTEGER REFERENCES users(id),
  action TEXT, changes TEXT, comment TEXT, items TEXT, created TEXT)""")
     have = {r[1] for r in conn.execute("PRAGMA table_info(prescriptions)")}
-    if "shared_at" not in have:  # earlier uploads were already with the clinic, so they stay there
+    if "shared_at" not in have:
         conn.execute("ALTER TABLE prescriptions ADD COLUMN shared_at TEXT")
         conn.execute("UPDATE prescriptions SET shared_at=created")
     for column in ("translation TEXT DEFAULT ''", "edited_by INTEGER", "edited_at TEXT"):
@@ -138,14 +134,14 @@ CREATE UNIQUE INDEX IF NOT EXISTS one_open_visit ON attendance(user_id) WHERE ti
             conn.execute("ALTER TABLE prescriptions ADD COLUMN " + column)
     for table in ("labs", "prescriptions", "certs"):
         have = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
-        if "stage" not in have:  # first run of this version: derive the status from older data
+        if "stage" not in have:
             for column in ("stage TEXT DEFAULT 'pending'", "stage_note TEXT DEFAULT ''",
                            "stage_by INTEGER", "stage_at TEXT"):
                 conn.execute(f"ALTER TABLE {table} ADD COLUMN {column}")
             conn.execute(f"UPDATE {table} SET stage='verified' WHERE status IN ('verified','reviewed','approved')")
             conn.execute(f"UPDATE {table} SET stage='returned', stage_note=intake_note "
                          "WHERE status IN ('rejected','revoked') OR (intake='returned' AND status='pending')")
-    for table in ("labs", "prescriptions", "certs"):  # three statuses only
+    for table in ("labs", "prescriptions", "certs"):
         conn.execute(f"UPDATE {table} SET stage='completed' WHERE stage='verified'")
         conn.execute(f"UPDATE {table} SET stage='wrong' WHERE stage='returned'")
     for (uid,) in conn.execute("SELECT id FROM users WHERE qr_token IS NULL").fetchall():
@@ -173,14 +169,12 @@ def now():
 
 class Sessions(SecureCookieSessionInterface):
     def should_set_cookie(self, app, session):
-        # the automatic notification check must not keep an idle session signed in
         if request.endpoint in ("notification_count", "chat_updates"):
             return False
         return super().should_set_cookie(app, session)
 
 
 def when(value):
-    """'2026-11-28 22:05:00' as 'Nov 28, 2026, 10:05 PM'. Screens only; CSV files keep the sortable form."""
     try:
         d = datetime.strptime(str(value)[:19], "%Y-%m-%d %H:%M:%S")
     except ValueError:
@@ -189,7 +183,6 @@ def when(value):
 
 
 class RecordNumber(IntegerConverter):
-    """A record number in an address. One too big for the database is simply not found."""
 
     def __init__(self, url_map):
         super().__init__(url_map, max=2**31 - 1)
@@ -199,10 +192,6 @@ NEW_KEY = []
 
 
 def load_secret(data_dir):
-    """The key that signs sessions and seals. PORTAL_SECRET_KEY wins (for hosts whose disk is wiped on restart).
-
-    Otherwise it lives in secret.key. The file is created in one piece, so two servers starting
-    together never read a half-written key, and an empty or damaged file is replaced, not trusted."""
     env = os.environ.get("PORTAL_SECRET_KEY", "").strip()
     if len(env) >= 32:
         return env
@@ -215,15 +204,15 @@ def load_secret(data_dir):
                 return found
         except FileNotFoundError:
             pass
-        NEW_KEY.append(key_file)  # remembered so create_app can warn if people already have accounts
+        NEW_KEY.append(key_file)
         temp = f"{key_file}.{uuid.uuid4().hex}.tmp"
         with open(os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8") as f:
             f.write(secrets.token_hex(32))
         try:
-            os.link(temp, key_file)  # fails if another server just made it: then that one wins
+            os.link(temp, key_file)
         except FileExistsError:
             pass
-        except OSError:  # a file system without hard links
+        except OSError:
             if not os.path.exists(key_file):
                 os.replace(temp, key_file)
         finally:
@@ -231,7 +220,6 @@ def load_secret(data_dir):
                 os.remove(temp)
             except OSError:
                 pass
-        # a short or empty file is damaged: set it aside once and make a fresh key
         try:
             with open(key_file, encoding="utf-8") as f:
                 if len(f.read().strip()) < 32:
@@ -242,7 +230,6 @@ def load_secret(data_dir):
 
 
 def whole_number(text, default, low=1, high=65535):
-    """A setting typed by a person. A blank or odd value falls back instead of stopping the server."""
     try:
         return min(max(int(str(text).strip()), low), high)
     except (TypeError, ValueError):
@@ -252,7 +239,7 @@ def whole_number(text, default, low=1, high=65535):
 def create_app(config=None):
     app = Flask(__name__)
     app.session_interface = Sessions()
-    app.url_map.converters["int"] = RecordNumber  # before any route is added
+    app.url_map.converters["int"] = RecordNumber
     data_dir = (config or {}).get("DATA_DIR") or os.environ.get("PORTAL_DATA") or os.path.join(BASE, "instance")
     os.makedirs(os.path.join(data_dir, "uploads"), exist_ok=True)
     secret = load_secret(data_dir)
@@ -263,20 +250,18 @@ def create_app(config=None):
         PERMANENT_SESSION_LIFETIME=timedelta(minutes=30),
         BASE_URL=(os.environ.get("PORTAL_BASE_URL") or os.environ.get("RENDER_EXTERNAL_URL", "")).rstrip("/"))
     app.config.update(config or {})
-    app.config.setdefault("REQUIRE_2FA", not app.config.get("TESTING"))  # clinic staff and admin
+    app.config.setdefault("REQUIRE_2FA", not app.config.get("TESTING"))
     https = app.config["SESSION_COOKIE_SECURE"]
-    # with HTTPS the browser also refuses a cookie of this name planted by another site
     app.config["SESSION_COOKIE_NAME"] = "__Host-dorsu" if https else "dorsu_session"
     app.config["TRUSTED_HOSTS"] = security.trusted_hosts(app.config["BASE_URL"], os.environ.get("PORTAL_HOSTS", ""))
-    if os.environ.get("PORTAL_PROXY") in ("1", "any"):  # only behind your own reverse proxy: believe its headers
+    if os.environ.get("PORTAL_PROXY") in ("1", "any"):
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
     speed.register(app)
     limits = security.Limiter()
     box = outbox.Outbox(data_dir, testing=bool(app.config.get("TESTING")))
     app.extensions["outbox"] = box
-    no_such_user = generate_password_hash(secrets.token_hex(16))  # so unknown emails take as long to refuse
+    no_such_user = generate_password_hash(secrets.token_hex(16))
 
-    # a test must never pick up a real database from this computer's settings
     url = app.config.get("DATABASE_URL")
     if url is None:
         url = "" if app.config.get("TESTING") else database.saved_url(data_dir)
@@ -328,7 +313,7 @@ def create_app(config=None):
                                "sign-in must be reset, and old certificate seals will not verify. If you "
                                "have the old secret.key, put it back in %s.", data_dir)
         NEW_KEY.clear()
-        for table in ("labs", "prescriptions"):  # jobs cut off by a restart
+        for table in ("labs", "prescriptions"):
             run(f"UPDATE {table} SET ai_state='done', ai_note='Automatic reading was interrupted.' "
                 "WHERE ai_state='running'")
 
@@ -346,26 +331,23 @@ def create_app(config=None):
         if request.endpoint in ("static", "manifest", "service_worker"):
             return
         uid = session.get("uid")
-        fresh = False  # does the form carry this browser's current token?
+        fresh = False
         if request.method == "POST":
             sent = request.form.get("csrf", "")
             fresh = bool(sent) and hmac.compare_digest(sent.encode(), session.get("csrf", "").encode())
         if uid:
             g.user = security.signed_in_user(one, uid, session.get("sid", ""))
-            # a clinic session must have passed the second step, even one begun before it existed
             if g.user and not session.get("mfa") and helpers.second_step_required(g.user):
                 g.user = None
-            if not g.user:  # signed out, password reset, account disabled or too old
+            if not g.user:
                 lock = session.get("lock")
                 session.clear()
                 if lock:
                     session["lock"] = lock
-                # a sign-in must go through even if an old session was still in the cookie
                 if request.method == "POST" and request.endpoint != "login":
                     flash("Please sign in again.")
                     return redirect(url_for("login"))
         if request.method == "POST" and not fresh:
-            # nothing is done, but sign-in and sign-up come back as a working form instead of a dead end
             if request.endpoint in ("login", "register") and not g.user:
                 flash("That page was open for too long or in another tab. Please try again.")
                 return render_template(request.endpoint + ".html", form=request.form if request.endpoint == "register" else {}), 400
@@ -390,7 +372,6 @@ def create_app(config=None):
 
     @app.template_global()
     def progress(r):
-        """(style, words) for a submission's status."""
         keys = r.keys()
         if "draft" in keys and r["ai_state"] == "running" and r["stage"] == "pending":
             return "reading", "reading"
@@ -405,7 +386,6 @@ def create_app(config=None):
                                  kind_name=workflow.NAMES.get)
     app.jinja_env.filters["fullnames"] = workflow.full_names
     app.jinja_env.filters["when"] = when
-    # an email may wrap after "@" or "." (never inside a word) when its column is narrow
     app.jinja_env.filters["softwrap"] = lambda text: Markup(str(escape(str(text or ""))).replace("@", "@<wbr>").replace(".", ".<wbr>"))
     app.jinja_env.filters["fromjson"] = lambda s: json.loads(s or "[]")
 
@@ -414,7 +394,6 @@ def create_app(config=None):
             @functools.wraps(view)
             def inner(*a, **kw):
                 if not g.user:
-                    # a signed-out visitor comes back to this page after signing in
                     return redirect(url_for("login", next=request.full_path.rstrip("?")) if request.method == "GET" else url_for("login"))
                 if roles and g.user["role"] not in roles:
                     abort(403)
@@ -423,8 +402,6 @@ def create_app(config=None):
         return wrap
 
     def owned(table, rid):
-        """A record is visible to its owner, the clinic and the administrator.
-        A prescription reaches the clinic and the administrator only after its owner shares it."""
         row = one(f"SELECT t.*, u.name patient, u.id_number, u.course, r.name reviewer FROM {table} t "
                   "JOIN users u ON u.id=t.user_id LEFT JOIN users r ON r.id=t.reviewer_id WHERE t.id=?", rid)
         private = table == "prescriptions" and row and not row["shared_at"]
@@ -433,7 +410,6 @@ def create_app(config=None):
         return row
 
     def listing(table):
-        """One page of the list, and where that page sits."""
         if g.user["role"] in CLINIC_ROLES:
             where, args = ("t.shared_at IS NOT NULL" if table == "prescriptions" else "1=1"), ()
             order = "(t.stage='pending') DESC, t.id DESC"
@@ -473,12 +449,12 @@ def create_app(config=None):
             try:
                 os.remove(path)
             except OSError:
-                pass  # the antivirus already took it
+                pass
             log(g.user["id"], "An upload was refused by the file check")
             raise
         if ext != "pdf":
             try:
-                security.clean_image(path, ext)  # drops location and other hidden data
+                security.clean_image(path, ext)
             except Exception:
                 try:
                     os.remove(path)
@@ -489,19 +465,17 @@ def create_app(config=None):
 
     def serve(name):
         path = os.path.join(data_dir, "uploads", os.path.basename(name or ""))
-        if not os.path.isfile(path):  # the record is there but the file was lost (a wiped disk, a restore)
+        if not os.path.isfile(path):
             abort(404)
         return send_file(path)
 
     def may_submit():
-        # stops one account filling the disk or using up the shared free AI limit
         if limits.allow(("submit", g.user["id"]), 20, 3600):
             return True
         flash("Too many submissions in one hour. Please try again later.")
         return False
 
     def confirm_password(typed):
-        """Ask again before something important. Returns an error message, or ""."""
         key = ("confirm", g.user["id"])
         if not limits.allow(key, 5, 900):
             return "Too many wrong passwords. Wait 15 minutes."
@@ -523,7 +497,6 @@ def create_app(config=None):
             return app.config["BASE_URL"] + url_for(endpoint, token=token)
         return url_for(endpoint, token=token, _external=True)
 
-    # ---- accounts ----
     def new_account(form, role):
         email = form.get("email", "").strip().lower()
         name = form.get("name", "").strip()[:100]
@@ -563,7 +536,7 @@ def create_app(config=None):
                     raise ValueError("Consent is required under the Data Privacy Act of 2012.")
                 birthdate = None
                 if helpers.records_loaded():
-                    guess = ("id match", request.remote_addr)  # nobody may fish for other people's details
+                    guess = ("id match", request.remote_addr)
                     if limits.full(guess, 10, 3600):
                         raise ValueError("Too many details that did not match. Try again in an hour, or ask the clinic.")
                     if helpers.records_ask_birthdate():
@@ -600,11 +573,10 @@ def create_app(config=None):
         log(u["id"], "Signed in")
 
     def paused_page(key, wait, status=200):
-        session["lock"], session.permanent = key, True  # still there after visiting other pages
+        session["lock"], session.permanent = key, True
         return render_template("login.html", wait=wait), status
 
     def return_to(value):
-        """Where to go after signing in: a page of this site, never another address."""
         value = value or ""
         if (value.startswith("/") and not value.startswith("//") and "\\" not in value and len(value) < 300
                 and value.isprintable() and not value.startswith(("/login", "/logout", "/keepalive", "/healthz"))):
@@ -616,14 +588,13 @@ def create_app(config=None):
         if request.method == "POST":
             email = request.form.get("email", "").strip().lower()[:200]
             password, ip = request.form.get("password", ""), request.remote_addr
-            # per person and address, per person from anywhere, and per address trying many people
             watched = ((("pair", email, ip), 5), (("email", email), 15), (("ip", ip), 40))
             pair = security.digest(f"{email}|{ip}")
-            for key in (session.get("lock"), pair):  # this browser's pause, then this account's
+            for key in (session.get("lock"), pair):
                 wait = security.blocked_for(one, key)
                 if wait:
                     return paused_page(key, wait, 429)
-            if not limits.take(watched, 900):  # counted now, given back below if the password is right
+            if not limits.take(watched, 900):
                 security.block(run, pair, email)
                 return paused_page(pair, security.blocked_for(one, pair), 429)
             u = one("SELECT * FROM users WHERE email=? AND active=1", email)
@@ -668,7 +639,6 @@ def create_app(config=None):
         return push.signed_out(run, redirect(url_for("login")))
 
     def whole_user():
-        """The signed-in person with the photo and signature, which other pages do not need to load."""
         return one("SELECT * FROM users WHERE id=?", g.user["id"])
 
 
@@ -684,7 +654,7 @@ def create_app(config=None):
     people.register(app, helpers)
     cli.register(app, helpers)
     outbox.register(app, helpers, box)
-    push.register(app, helpers, store, lambda: security.digest(session.get("sid", "")))  # after outbox
+    push.register(app, helpers, store, lambda: security.digest(session.get("sid", "")))
     twofactor.register(app, helpers)
     passwordreset.register(app, helpers, box)
     emailcheck.register(app, helpers, box)
@@ -705,14 +675,13 @@ def create_app(config=None):
     maintenance.register(app, helpers, box, scheduler)
     app.config["MAINTENANCE_ON"] = not (app.config.get("TESTING") or os.environ.get("PORTAL_NO_SCHEDULER"))
     if app.config["MAINTENANCE_ON"]:
-        scheduler.start()  # the daily backup and the monthly clean-up
+        scheduler.start()
 
-    # ---- installing the portal on a phone like an app ----
     @app.route("/manifest.webmanifest")
     def manifest():
         return send_from_directory(app.static_folder, "manifest.webmanifest", mimetype="application/manifest+json")
 
-    @app.route("/sw.js")  # served from the top so that it covers every page
+    @app.route("/sw.js")
     def service_worker():
         return send_from_directory(app.static_folder, "sw.js", mimetype="text/javascript")
 
@@ -720,14 +689,14 @@ def create_app(config=None):
         import psycopg
 
         @app.errorhandler(psycopg.OperationalError)
-        def unreachable(e):  # plain text: the usual error page would need the database too
+        def unreachable(e):
             app.logger.warning("Database not reachable: %s", e)
             return ("The database cannot be reached right now. Check the internet connection, then reload. "
                     "A free Supabase project pauses after a week without use: restore it in the dashboard.",
                     503, {"Content-Type": "text/plain; charset=utf-8"})
 
     @app.errorhandler(sqlite3.OperationalError)
-    def busy(e):  # "database is locked" when the file is being copied or is very busy: ask to retry
+    def busy(e):
         if not any(word in str(e).lower() for word in ("locked", "busy")):
             app.logger.exception("Database error")
             return error(InternalServerError())
@@ -742,7 +711,7 @@ def create_app(config=None):
     @app.errorhandler(409)
     @app.errorhandler(413)
     @app.errorhandler(429)
-    @app.errorhandler(500)  # never shows the technical details
+    @app.errorhandler(500)
     def error(e):
         return render_template("error.html", e=e), e.code
 
@@ -750,7 +719,6 @@ def create_app(config=None):
 
 
 def bootstrap_admin(app):
-    """On a host with no terminal, the first administrator is made from PORTAL_ADMIN_EMAIL and PORTAL_ADMIN_PASSWORD."""
     email, password = os.environ.get("PORTAL_ADMIN_EMAIL", "").strip(), os.environ.get("PORTAL_ADMIN_PASSWORD", "")
     if not (email and password):
         return
@@ -764,18 +732,18 @@ def bootstrap_admin(app):
 def main():
     app = create_app()
     port = whole_number(os.environ.get("PORT"), 5000)
-    host = os.environ.get("PORTAL_HOST", "127.0.0.1")  # 0.0.0.0 only on a hosting service that puts its own proxy in front
+    host = os.environ.get("PORTAL_HOST", "127.0.0.1")
     bootstrap_admin(app)
     try:
-        from waitress import serve  # a server made for real use: steady with many people at once
+        from waitress import serve
     except ImportError:
         print("For a faster, sturdier server run:  python -m pip install -r requirements.txt")
         return app.run(host=host, port=port)
     proxy = {}
-    if os.environ.get("PORTAL_PROXY") == "1":  # only the proxy on this computer is believed
+    if os.environ.get("PORTAL_PROXY") == "1":
         proxy = {"trusted_proxy": "127.0.0.1", "trusted_proxy_count": 1,
                  "trusted_proxy_headers": {"x-forwarded-for", "x-forwarded-proto", "x-forwarded-host"}}
-    elif os.environ.get("PORTAL_PROXY") == "any":  # a hosting service's own proxy sits in front of the portal
+    elif os.environ.get("PORTAL_PROXY") == "any":
         proxy = {"trusted_proxy": "*", "trusted_proxy_count": 1,
                  "trusted_proxy_headers": {"x-forwarded-for", "x-forwarded-proto", "x-forwarded-host"}}
     print(f"DOrCare (DOrSU Health and Wellness) is running at http://{host}:{port}   (Ctrl+C stops it)", flush=True)

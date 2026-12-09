@@ -1,14 +1,3 @@
-"""Measuring how well the AI reader works, with numbers instead of impressions.
-
-Two ways to get numbers:
-1. Live: every time a doctor types what a prescription really says ("transcription") while verifying it, the
-   portal stores the character and word error rates. The Evaluation page shows them, and they download as CSV.
-2. Offline: put prescription photos in a folder, each next to a text file with the doctor's transcription
-   (rx01.png + rx01.txt), then run:  flask --app app benchmark FOLDER
-   It reads every photo with the AI, compares with the text, and saves a CSV plus a summary.
-
-CER = character error rate, WER = word error rate. 0% is perfect. Lower is better.
-"""
 import csv
 import os
 import statistics
@@ -17,12 +6,11 @@ import time
 import recognition
 
 IMAGES = (".png", ".jpg", ".jpeg", ".webp")
-ENOUGH = 30  # fewer samples than this say very little
-GOOD = 0.10  # a reading within 10% of the doctor's text is useful to a clinician
+ENOUGH = 30
+GOOD = 0.10
 
 
 def pairs(folder):
-    """(photo, transcription) for every photo that has a text file with the same name."""
     found = []
     for name in sorted(os.listdir(folder)):
         stem, ext = os.path.splitext(name)
@@ -34,7 +22,6 @@ def pairs(folder):
 
 
 def evaluate(folder, reader, pause=0.0, on_row=None):
-    """Reads each photo with `reader(path) -> {"raw_text": ...}` and compares it with the doctor's text."""
     rows = []
     for path, truth in pairs(folder):
         row = {"file": os.path.basename(path), "characters": len(truth), "cer": None, "wer": None, "seconds": None, "error": ""}
@@ -42,7 +29,7 @@ def evaluate(folder, reader, pause=0.0, on_row=None):
         try:
             guess = reader(path).get("raw_text", "")
             row["cer"], row["wer"] = recognition.cer_wer(truth, guess)
-        except Exception as error:  # one bad photo must not stop the run
+        except Exception as error:
             row["error"] = str(error)[:200]
         row["seconds"] = round(time.monotonic() - start, 1)
         rows.append(row)
@@ -54,7 +41,6 @@ def evaluate(folder, reader, pause=0.0, on_row=None):
 
 
 def summarize(cers, wers=None, failed=0):
-    """Plain numbers and a plain-language verdict for a list of error rates (fractions)."""
     n = len(cers)
     out = {"n": n, "failed": failed, "enough": n >= ENOUGH}
     if not n:

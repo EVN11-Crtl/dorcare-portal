@@ -1,8 +1,3 @@
-"""Prescription photo recognition: enhance -> OCR -> structure.
-
-The output is a DRAFT. A clinician must verify it before the patient sees it.
-To use a better handwriting model, replace run_ocr() and keep its return shape.
-"""
 import csv
 import difflib
 import os
@@ -13,7 +8,6 @@ import numpy as np
 import pytesseract
 from PIL import Image, ImageOps
 
-# the usual Windows install folder, for computers where PATH was not set
 _WINDOWS = r"C:\Program Files\Tesseract-OCR\tesseract.exe"
 if os.path.exists(_WINDOWS):
     pytesseract.pytesseract.tesseract_cmd = _WINDOWS
@@ -43,14 +37,12 @@ def load_drugs():
 
 
 def preprocess(path):
-    """Remove shadows, boost contrast and deskew a photographed page."""
     img = ImageOps.exif_transpose(Image.open(path)).convert("L")
     gray = np.array(img)
     longest = max(gray.shape)
     if longest < 1600 or longest > 3000:
         s = (1600 if longest < 1600 else 3000) / longest
         gray = cv2.resize(gray, None, fx=s, fy=s, interpolation=cv2.INTER_CUBIC)
-    # divide by the estimated background to flatten shadows
     background = cv2.medianBlur(cv2.dilate(gray, np.ones((7, 7), np.uint8)), 31)
     flat = cv2.divide(gray, background, scale=255)
     flat = cv2.createCLAHE(clipLimit=1.5, tileGridSize=(8, 8)).apply(flat)
@@ -58,7 +50,6 @@ def preprocess(path):
 
 
 def deskew(gray):
-    """Pick the small rotation that makes text rows sharpest."""
     ink = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY_INV + cv2.THRESH_OTSU)[1]
     small = cv2.resize(ink, None, fx=0.35, fy=0.35)
 
@@ -75,7 +66,6 @@ def deskew(gray):
 
 
 def run_ocr(image):
-    """Return [(line_text, mean_confidence_0_to_100), ...]."""
     d = pytesseract.image_to_data(image, lang="eng", config="--psm 6",
                                   output_type=pytesseract.Output.DICT, timeout=60)
     lines = {}
@@ -89,7 +79,6 @@ def run_ocr(image):
 
 
 def match_drug(line, drugs):
-    """Best fuzzy dictionary match in a line: (drug, score) or (None, 0)."""
     words = re.findall(r"[A-Za-z][A-Za-z\-]+", line)
     best, best_score = None, 0.0
     for drug in drugs:
@@ -130,7 +119,6 @@ def parse(lines, drugs=None):
                 "confidence": round(score * conf), "source": text,
             })
         elif items and (freq or notes) and not strength:
-            # a "Sig:" line belongs to the medicine above it
             for field, extra in (("frequency", freq), ("instructions", notes)):
                 old = [p for p in items[-1][field].split(", ") if p]
                 items[-1][field] = ", ".join(dict.fromkeys(old + extra))
@@ -143,7 +131,6 @@ def recognize(path):
 
 
 def error_rate(truth, guess):
-    """Levenshtein distance over len(truth). Pass strings (CER) or word lists (WER)."""
     if not truth:
         return 0.0 if not guess else 1.0
     prev = list(range(len(guess) + 1))

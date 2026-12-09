@@ -1,4 +1,3 @@
-"""Laboratory results, prescription uploads (the AI reader), medical certificates and the history page."""
 import hmac
 import io
 import json
@@ -22,7 +21,6 @@ def register(app, h):
     q, one, run, log, need = h.q, h.one, h.run, h.log, h.need
     now, confirm_password, owned, listing, save_upload, serve = h.now, h.confirm_password, h.owned, h.listing, h.save_upload, h.serve
     may_submit, verify_url, seal, whole_user, reader, data_dir = h.may_submit, h.verify_url, h.seal, h.whole_user, h.reader, h.data_dir
-    # ---- laboratory results ----
     @app.route("/labs", methods=["GET", "POST"])
     @need(*PATIENT_ROLES, *CLINIC_ROLES)
     def labs():
@@ -59,7 +57,6 @@ def register(app, h):
     def lab_file(rid):
         return serve(owned("labs", rid)["file"])
 
-    # ---- prescriptions ----
     @app.route("/prescriptions", methods=["GET", "POST"])
     @need(*PATIENT_ROLES, *CLINIC_ROLES)
     def prescriptions():
@@ -89,7 +86,6 @@ def register(app, h):
         if request.method == "POST":
             action = request.form.get("action")
             reread = action == "reread"
-            # the owner may try the AI again while no clinician has touched the photo
             own = (reread and row["user_id"] == g.user["id"] and not row["reviewer_id"]
                    and row["stage"] == "pending")
             office = g.user["role"] == "admin" and action == "correct"
@@ -128,7 +124,7 @@ def register(app, h):
             form = request.form
             items = workflow.form_items(form)
             row = dict(row, truth=form.get("truth", ""))
-        if row["edited_at"] and not row["reviewer_id"]:  # office correction: keep the safety checks
+        if row["edited_at"] and not row["reviewer_id"]:
             items = ai_reader.check_items([dict(i) for i in items], "ai")
         editor = one("SELECT name FROM users WHERE id=?", row["edited_by"]) if row["edited_by"] else None
         hard = ai_reader.how_many_unreadable(draft)
@@ -145,7 +141,6 @@ def register(app, h):
             abort(403)
         if row["ai_state"] == "running":
             abort(409)
-        # the condition makes a double press share it, and tell the clinic, only once
         if run("UPDATE prescriptions SET shared_at=? WHERE id=? AND shared_at IS NULL", now(), rid).rowcount:
             log(g.user["id"], f"Shared Prescription #{rid} with the clinic")
             notify.submitted(h, "prescription", rid)
@@ -162,7 +157,6 @@ def register(app, h):
     def prescription_file(rid):
         return serve(owned("prescriptions", rid)["file"])
 
-    # ---- medical certificates ----
     def name_changes(uid):
         return q("SELECT action, created FROM logs WHERE user_id=? AND action LIKE 'Changed name from %' "
                  "ORDER BY id DESC LIMIT 3", uid)
@@ -216,7 +210,7 @@ def register(app, h):
                 try:
                     until = date.fromisoformat(valid)
                     ok_date = until >= clock.today()
-                    valid = until.isoformat()  # one spelling, so the expiry check can compare it
+                    valid = until.isoformat()
                 except ValueError:
                     ok_date = False
                 sign = bool(request.form.get("sign"))
@@ -269,7 +263,7 @@ def register(app, h):
         pdf = certificates.build_pdf(data, row["signature"], verify_url(row["token"]))
         log(row["user_id"], f"Downloaded medical certificate #{rid}")
         return send_file(pdf, mimetype="application/pdf", as_attachment=not request.args.get("view"),
-                         download_name=data["number"] + ".pdf")  # ?view=1 opens it to print
+                         download_name=data["number"] + ".pdf")
 
     @app.route("/verify/<token>")
     def verify(token):
@@ -300,7 +294,6 @@ def register(app, h):
             return redirect(url_for("signature"))
         return render_template("signature.html")
 
-    # ---- history, reports, administration ----
     @app.route("/history")
     @need()
     def history():

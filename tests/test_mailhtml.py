@@ -1,3 +1,4 @@
+import tempfile
 import unittest
 from unittest import mock
 
@@ -41,3 +42,27 @@ class Look(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SendByWebTest(unittest.TestCase):
+
+    def test_brevo_api_is_used_and_counts_as_ready(self):
+        box = outbox.Outbox(tempfile.mkdtemp(), testing=True)
+        env = {"PORTAL_BREVO_KEY": "k", "PORTAL_MAIL_FROM": "clinic@t.test"}
+        with mock.patch.object(box, "settings", return_value=env):
+            self.assertTrue(box.mail_ready())
+            with mock.patch("requests.post") as post, mock.patch("smtplib.SMTP") as smtp:
+                box.send_mail("a@t.test", "Reset your password", "Open https://x.test/reset/abc now")
+        smtp.assert_not_called()
+        args, kw = post.call_args
+        self.assertEqual(args[0], outbox.BREVO_URL)
+        self.assertEqual(kw["headers"], {"api-key": "k"})
+        self.assertEqual(kw["json"]["to"], [{"email": "a@t.test"}])
+        self.assertEqual(kw["json"]["sender"]["email"], "clinic@t.test")
+        self.assertIn("https://x.test/reset/abc", kw["json"]["textContent"])
+        self.assertNotIn("cid:", kw["json"]["htmlContent"])
+
+    def test_key_without_sender_is_not_ready(self):
+        box = outbox.Outbox(tempfile.mkdtemp(), testing=True)
+        with mock.patch.object(box, "settings", return_value={"PORTAL_BREVO_KEY": "k"}):
+            self.assertFalse(box.mail_ready())

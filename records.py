@@ -1,9 +1,3 @@
-"""Checking sign-ups against the university's own list of ID numbers.
-
-There is no live link to a university system. The administrator imports a CSV file from the Registrar
-(id_number, last_name, and optionally role and birthdate). While a list is loaded, people can only
-register themselves with an ID number whose details match it.
-"""
 import csv
 import io
 import re
@@ -24,17 +18,14 @@ def migrate(conn):
 
 
 def words(text):
-    """'Dela Peña-Cruz' -> ['dela', 'pena', 'cruz'], so accents and punctuation do not matter."""
     plain = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode()
     return re.findall(r"[a-z0-9]+", plain.casefold())
 
 
 def fits(record, name, role, birthdate=None):
-    """Is this person the one in the record? birthdate=None means it is not being asked for."""
     full, last = words(name), words(record["last_name"])
-    if not last or len(full) <= len(last):  # a first name is needed as well
+    if not last or len(full) <= len(last):
         return False
-    # the surname ends the name, possibly before Jr. or III; or comes first as in "Cruz, Ana"
     while len(full) > len(last) and full[-1] in ("jr", "sr", "ii", "iii", "iv", "v"):
         full = full[:-1]
     if full[-len(last):] != last and not (name.strip().find(",") > 0 and full[:len(last)] == last):
@@ -45,11 +36,10 @@ def fits(record, name, role, birthdate=None):
 
 
 def parse(data):
-    """The rows of an uploaded list. Raises ValueError saying which line is wrong."""
     try:
         text = data.decode("utf-8-sig")
     except UnicodeDecodeError:
-        text = data.decode("cp1252", "replace")  # Excel on Windows
+        text = data.decode("cp1252", "replace")
     reader = csv.DictReader(io.StringIO(text, newline=""))
     try:
         heads = {(h or "").strip().lower(): h for h in reader.fieldnames or []}
@@ -97,7 +87,6 @@ def register(app, h):
         return bool(record) and fits(record, name, role, birthdate)
 
     def mark(uid):
-        """Note on the account whether it agrees with the list."""
         u = h.one("SELECT id_number, name, role FROM users WHERE id=?", uid)
         h.run("UPDATE users SET verified=? WHERE id=?", int(matches(u["id_number"], u["name"], u["role"])), uid)
 
@@ -113,9 +102,9 @@ def register(app, h):
 
     def replace(rows):
         conn = h.db()
-        with conn:  # all of the new list, or keep the old one
+        with conn:
             conn.execute("DELETE FROM school_records")
-            for at in range(0, len(rows), 500):  # several rows at a time: a far-away database is slow
+            for at in range(0, len(rows), 500):
                 part = rows[at:at + 500]
                 conn.execute("INSERT INTO school_records(id_number,last_name,role,birthdate) VALUES "
                              + ",".join(["(?,?,?,?)"] * len(part)), [row[c] for row in part for c in COLUMNS])

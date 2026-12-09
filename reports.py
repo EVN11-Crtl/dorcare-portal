@@ -1,6 +1,3 @@
-""""Report a problem": any signed-in person can send the administrators a short note about something that
-does not work or is confusing. The note records which page they were on. Administrators are told on the bell,
-read the notes on one page and mark each one as handled."""
 from flask import abort, flash, g, redirect, render_template, request, url_for
 
 import notify
@@ -16,7 +13,6 @@ def migrate(conn):
 
 
 def local_path(value):
-    """The page the person came from, kept only if it is a path on this portal."""
     value = (value or "").strip()
     if not value.startswith("/") or value.startswith("//") or "\\" in value or len(value) > 200:
         return ""

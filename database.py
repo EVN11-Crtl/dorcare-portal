@@ -1,13 +1,3 @@
-"""Where the portal keeps its records: a SQLite file on this computer (the default), or a
-Supabase PostgreSQL database.
-
-    python database.py            connect a Supabase database
-    python database.py --check    test the saved connection
-    python database.py --off      go back to the file on this computer
-
-The rest of the portal writes its queries once, in SQLite's style; `translate` adapts them
-for PostgreSQL. Uploaded files and secret.key stay on this computer either way.
-"""
 import getpass
 import os
 import re
@@ -20,13 +10,11 @@ from urllib.parse import quote
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCHEMA_FILE = os.path.join(HERE, "supabase", "schema.sql")
 SETTING = "PORTAL_DATABASE_URL"
-# tables whose new row number the portal wants back
 NUMBERED = {"users", "labs", "prescriptions", "certs", "logs", "attendance", "revisions",
             "notifications", "chats", "chat_messages", "erx", "visits", "medicines", "dispenses",
             "announcements", "problem_reports"}
 
 
-# what the pages search by. Without these, long lists are read from end to end for every row shown.
 INDEXES = (
     ("labs_for", "labs(user_id)"),
     ("prescriptions_shared", "prescriptions(user_id, shared_at)"),
@@ -71,7 +59,6 @@ INDEXES = (
 
 
 def saved_url(data_dir):
-    """The environment variable first, then the db.env file written by this script."""
     if os.environ.get(SETTING):
         return os.environ[SETTING].strip()
     try:
@@ -86,14 +73,12 @@ def saved_url(data_dir):
 
 
 def translate(sql):
-    """SQLite-style SQL to PostgreSQL. Returns (sql, whether a new id comes back)."""
     insert = re.match(r"\s*INSERT\s+(?:OR\s+IGNORE\s+)?INTO\s+(\w+)", sql, re.IGNORECASE)
     ignore = re.match(r"\s*INSERT\s+OR\s+IGNORE\s", sql, re.IGNORECASE)
-    parts = re.split(r"('(?:[^']|'')*')", sql)  # odd positions are quoted text: leave their words alone
+    parts = re.split(r"('(?:[^']|'')*')", sql)
     for n, part in enumerate(parts):
         part = part.replace("%", "%%")
         if n % 2 == 0:
-            # SQLite's LIKE ignores capitals and has no escape character
             part = re.sub(r"\bLIKE\s+\?", "ILIKE ? ESCAPE ''", part)
             part = re.sub(r"\bLIKE\b", "ILIKE", part).replace("?", "%s")
             part = re.sub(r"\bINSERT\s+OR\s+IGNORE\b", "INSERT", part)
@@ -108,7 +93,6 @@ def translate(sql):
 
 
 class Row:
-    """A result row readable by position or column name, like sqlite3.Row."""
     __slots__ = ("_names", "_values")
 
     def __init__(self, names, values):
@@ -147,8 +131,6 @@ class Result:
 
 
 class Postgres:
-    """One borrowed PostgreSQL connection that behaves like the sqlite3 one the portal uses.
-    Every statement is saved at once, except inside `with connection:`."""
 
     def __init__(self, pool):
         self.pool, self.raw = pool, pool.take()
@@ -156,7 +138,6 @@ class Postgres:
 
     def execute(self, sql, args=()):
         sql, returning = translate(sql)
-        # PostgreSQL text cannot hold the NUL character
         args = tuple(a.replace("\x00", "") if isinstance(a, str) else a for a in args)
         cursor = self.raw.cursor()
         cursor.execute(sql, args)
@@ -187,16 +168,14 @@ class Postgres:
 
 
 class Pool:
-    """Reuses a few connections, because opening one to a far-away server is slow."""
-    MOST, KEEP = 10, 5  # Supabase's free plan allows only a small number at once
+    MOST, KEEP = 10, 5
 
     def __init__(self, url):
         self.url, self.idle = url, []
         self.lock, self.room = threading.Lock(), threading.BoundedSemaphore(self.MOST)
 
     def open(self):
-        import psycopg  # only needed for a cloud database
-        # values are placed into the query on this side, so no prepared statements are left on the pooler
+        import psycopg
         raw = psycopg.connect(self.url, autocommit=True, cursor_factory=psycopg.ClientCursor, connect_timeout=10)
         raw.cursor().execute("SET search_path TO portal")
         return raw
@@ -214,7 +193,7 @@ class Pool:
                 try:
                     if raw.closed or raw.broken:
                         raise psycopg.OperationalError("closed")
-                    if time.time() - since > 30:  # the server may have dropped it while it waited
+                    if time.time() - since > 30:
                         raw.cursor().execute("SELECT 1")
                     return raw
                 except psycopg.Error:
@@ -248,7 +227,7 @@ class Database:
         con = sqlite3.connect(self.path, timeout=30)
         con.row_factory = sqlite3.Row
         con.execute("PRAGMA foreign_keys=ON")
-        con.execute("PRAGMA synchronous=NORMAL")  # safe with the write-ahead log, and much quicker to save
+        con.execute("PRAGMA synchronous=NORMAL")
         return con
 
     def create_cloud_tables(self):
@@ -256,13 +235,12 @@ class Database:
             script = f.read()
         con = self.connect()
         try:
-            with con:  # all of it or none of it
-                con.raw.cursor().execute(script)  # no values, so several statements may go together
+            with con:
+                con.raw.cursor().execute(script)
         finally:
             con.close()
 
     def self_test(self):
-        """Write, read and undo a made-up row. Raises if something does not work."""
         import psycopg
         con = self.connect()
         try:
@@ -274,14 +252,12 @@ class Database:
                                   (new, "%o'brien%", "2026-01-01 00:00:00")).fetchone()
                 if not row or row["name"] != "O'Brien 100% \\ test" or bytes(row["photo"]) != b"\x00\x01\xff":
                     raise RuntimeError("The database did not return what was written.")
-                raise psycopg.Rollback()  # leave nothing behind
+                raise psycopg.Rollback()
         finally:
             con.close()
 
 
-# ---- setting up, from the command line ----
 def build_url(pasted, password):
-    """Put the password into the connection string Supabase shows."""
     found = re.match(r"^\s*postgres(?:ql)?://([^:@/\s]+)(?::.*)?@([^@/:\s]+):(\d+)/([^?\s]+)", pasted)
     if not found:
         raise ValueError("That does not look like a connection string. It starts with postgresql://")
@@ -302,7 +278,7 @@ def main(args):
             print(f"Also remove the {SETTING} environment variable.")
         return 0
     try:
-        import psycopg  # noqa: F401
+        __import__("psycopg")
     except ImportError:
         print("The PostgreSQL driver is missing. Run:  python -m pip install -r requirements.txt")
         return 1

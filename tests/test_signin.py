@@ -1,4 +1,3 @@
-"""The 15-minute sign-in pause, and signing in again after an old session or page."""
 import re
 import time
 import unittest
@@ -24,10 +23,10 @@ class SignInTest(test_portal.PortalBase):
             page = self.attempt(c, "wrong password here").get_data(as_text=True)
         self.assertIn("data-countdown", page)
         c.get("/")
-        self.assertIn("data-countdown", c.get("/login").get_data(as_text=True))  # still there on return
-        self.assertEqual(self.attempt(c, PW).status_code, 429)  # the right password has to wait too
-        self.assertEqual(self.attempt(c, PW, "b@t.test").status_code, 429)  # and so does this browser
-        other = self.app.test_client()  # cookies cleared: the account is still paused
+        self.assertIn("data-countdown", c.get("/login").get_data(as_text=True))
+        self.assertEqual(self.attempt(c, PW).status_code, 429)
+        self.assertEqual(self.attempt(c, PW, "b@t.test").status_code, 429)
+        other = self.app.test_client()
         self.assertEqual(self.attempt(other, PW).status_code, 429)
         later = clock.now() + timedelta(minutes=16)
         with mock.patch.object(clock, "now", return_value=later), mock.patch.object(security, "time", SimpleNamespace(time=lambda: time.time() + 960)):

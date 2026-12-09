@@ -1,5 +1,3 @@
-"""Things that go wrong on a real server: a damaged key file, a full disk, a busy database, a lost upload,
-a typo in a setting, the AI service being down, a restart, and strange input."""
 import io
 import logging
 import os
@@ -26,8 +24,8 @@ class SecretKeyTest(unittest.TestCase):
     def test_first_start_makes_a_long_private_key(self):
         key = load_secret(self.tmp.name)
         self.assertGreaterEqual(len(key), 64)
-        self.assertEqual(load_secret(self.tmp.name), key)  # the same on every later start
-        self.assertEqual(os.listdir(self.tmp.name), ["secret.key"])  # no temporary files left behind
+        self.assertEqual(load_secret(self.tmp.name), key)
+        self.assertEqual(os.listdir(self.tmp.name), ["secret.key"])
 
     def test_an_empty_or_cut_key_file_is_replaced_not_trusted(self):
         for damaged in ("", "abc", "   \n"):
@@ -54,7 +52,7 @@ class SecretKeyTest(unittest.TestCase):
         with mock.patch.dict(os.environ, {"PORTAL_SECRET_KEY": "k" * 40}):
             self.assertEqual(load_secret(self.tmp.name), "k" * 40)
         self.assertFalse(os.path.exists(self.file))
-        with mock.patch.dict(os.environ, {"PORTAL_SECRET_KEY": "short"}):  # too weak to use
+        with mock.patch.dict(os.environ, {"PORTAL_SECRET_KEY": "short"}):
             self.assertNotEqual(load_secret(self.tmp.name), "short")
 
     def test_losing_the_key_with_accounts_in_place_is_announced(self):
@@ -93,7 +91,7 @@ class Failures(test_portal.PortalBase):
             r = self.post(self.a, "/labs", test_type="Blood", file=(io.BytesIO(b"%PDF-1.4 x"), "r.pdf"))
         self.assertEqual(r.status_code, 302)
         self.assertIn(b"could not be saved", self.a.get("/labs").data)
-        self.assertEqual(self.a.get("/labs/1").status_code, 404)  # no half-made record
+        self.assertEqual(self.a.get("/labs/1").status_code, 404)
 
     def test_a_lost_upload_file_is_not_found_not_a_crash(self):
         self.post(self.a, "/labs", test_type="Blood", file=(io.BytesIO(b"%PDF-1.4 x"), "r.pdf"))
@@ -103,7 +101,7 @@ class Failures(test_portal.PortalBase):
             os.remove(os.path.join(uploads, name))
         for who in (self.a, self.admin):
             self.assertEqual(who.get("/labs/1/file").status_code, 404)
-            self.assertEqual(who.get("/labs/1").status_code, 200)  # the record itself still opens
+            self.assertEqual(who.get("/labs/1").status_code, 200)
 
     def test_a_busy_database_asks_to_retry(self):
         def locked():
@@ -121,7 +119,7 @@ class Failures(test_portal.PortalBase):
         self.app.config["PROPAGATE_EXCEPTIONS"] = False
         r = self.a.get("/history")
         self.assertEqual(r.status_code, 500)
-        self.assertNotIn(b"no such column", r.data)  # never shows the technical reason
+        self.assertNotIn(b"no such column", r.data)
         self.assertIn(b"Back to home", r.data)
 
     def test_the_ai_being_down_never_loses_a_prescription(self):
@@ -146,7 +144,7 @@ class Failures(test_portal.PortalBase):
         again = create_app({"DATA_DIR": self.tmp.name, "TESTING": True})
         self.assertEqual(again.config["SECRET_KEY"], self.app.config["SECRET_KEY"])
         fresh = again.test_client()
-        self.a.application = again  # the same browser cookie now meets the restarted server
+        self.a.application = again
         self.assertEqual(self.a.get("/labs/1").status_code, 200)
         self.assertEqual(fresh.get("/login").status_code, 200)
 
@@ -192,7 +190,6 @@ class BackgroundJobs(unittest.TestCase):
 
 
 class StrangeInput(test_portal.PortalBase):
-    """Every form of the portal, given awkward values by every kind of user. A 500 means a bug."""
     WEIRD = ["", " ", "0", "-1", "9" * 400, "x" * 5000, "\x00", "a\x00b", "<script>alert(1)</script>",
              "' OR 1=1 --", "%s%s%n", "{{7*7}}", "‮\u0000�", "😀" * 200, "../../etc/passwd",
              "2026-13-45", "NaN", "1e999", "\n\r\n", "true", "[]", "{}"]

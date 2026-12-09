@@ -1,4 +1,3 @@
-"""A full walk through the portal: every page as every role, every kind of submission, and a patient's whole journey."""
 import io
 import re
 import unittest
@@ -36,7 +35,6 @@ class SweepTest(test_portal.PortalBase):
             self.assertLess(r.status_code, 500, f"{name} {p} -> {r.status_code}")
 
     def test_every_page_for_every_role_never_crashes(self):
-        # make one of everything first so the detail pages exist
         self.post(self.a, "/labs", test_type="Blood test", file=(io.BytesIO(b"%PDF-1.4 x"), "r.pdf"))
         self.post(self.a, "/prescriptions", file=(png(["Amoxicillin 500 mg"]), "p.png"))
         self.post(self.a, "/certificates", purpose="Trip")
@@ -54,13 +52,12 @@ class SweepTest(test_portal.PortalBase):
             self.no_crash(who, name, desk)
         self.no_crash(self.admin, "admin", "/admin /admin/activity /admin/ai /admin/records /admin/users/4")
         for path in ("/admin", "/admin/activity", "/admin/ai", "/admin/records"):
-            self.assertIn(self.a.get(path).status_code, (302, 403, 404), path)  # patients stay out
+            self.assertIn(self.a.get(path).status_code, (302, 403, 404), path)
         visitor = self.app.test_client()
         self.no_crash(visitor, "visitor", "/ /login /register /forgot /privacy /manifest.webmanifest /sw.js")
         self.assertEqual(visitor.get("/nope").status_code, 404)
 
     def test_a_patients_whole_journey(self):
-        # lab: pdf and photo, then the clinic completes them
         self.post(self.a, "/labs", test_type="Blood test", file=(io.BytesIO(b"%PDF-1.4 x"), "r.pdf"))
         self.post(self.a, "/labs", test_type="Urinalysis", file=(png(["urine"]), "u.png"))
         self.assertEqual(self.a.get("/labs/2/file").status_code, 200)
@@ -69,7 +66,6 @@ class SweepTest(test_portal.PortalBase):
         page = self.a.get("/history").get_data(as_text=True)
         self.assertIn("Normal", self.a.get("/labs/1").get_data(as_text=True))
         self.assertIn("Blurry", self.a.get("/labs/2").get_data(as_text=True))
-        # prescription: upload, read by AI, share, clinic corrects and completes
         r = self.post(self.a, "/prescriptions", file=(png(["Amoxicillin"]), "p.png"))
         self.assertEqual(r.status_code, 302)
         import time
@@ -79,10 +75,9 @@ class SweepTest(test_portal.PortalBase):
             time.sleep(.1)
         view = self.a.get("/prescriptions/1").get_data(as_text=True)
         self.assertIn("Amoxicillin", view)
-        self.assertIn("three times a day", view)  # TID written out in full
+        self.assertIn("three times a day", view)
         self.assertEqual(self.share(self.a).status_code, 302)
         self.post(self.nurse, "/records/prescription/1/status", stage="completed")
-        # certificate: request, doctor signs and approves, pdf downloads, public check works
         self.post(self.a, "/certificates", purpose="Enrollment clearance")
         self.post(self.doc, "/signature", file=(png(), "s.png"))
         until = (clock.today() + timedelta(days=30)).isoformat()
@@ -91,7 +86,6 @@ class SweepTest(test_portal.PortalBase):
         self.assertIn(r.status_code, (200, 302))
         pdf = self.a.get("/certificates/1/pdf")
         self.assertEqual((pdf.status_code, pdf.data[:4]), (200, b"%PDF"))
-        # e-prescription
         uid = int(re.search(r"/erx/new/(\d+)", self.doc.get("/people/4").get_data(as_text=True)).group(1))
         shown = re.search(r'name="patient_shown" value="([^"]*)"',
                           self.doc.get(f"/erx/new/{uid}").get_data(as_text=True)).group(1)
@@ -101,7 +95,6 @@ class SweepTest(test_portal.PortalBase):
         self.assertEqual(r.status_code, 302)
         self.assertEqual(self.a.get("/erx/1/pdf").data[:4], b"%PDF")
         self.assertEqual(self.a.get("/erx/1/png").data[:4], b"\x89PNG")
-        # health chat: assistant, then a doctor request and reply
         with test_portal.ai_running(), test_portal.says("Rest and drink water."):
             self.post(self.a, "/chat/send", body="I have a mild headache since morning")
         self.post(self.a, "/chat/request")
@@ -111,14 +104,12 @@ class SweepTest(test_portal.PortalBase):
         self.assertIn("Any fever?", [m["body"] for m in news["messages"]])
         self.post(self.doc, "/chat/1/end")
         self.assertIn("Any fever?", self.a.get("/chat/1").get_data(as_text=True))
-        # notifications reached the patient and can be read
         self.assertIn(b"notif", self.a.get("/notifications").data.lower())
         self.assertEqual(self.post(self.a, "/notifications/read").status_code, 302)
-        # attendance by QR code
         scan = self.post(self.nurse, "/scan", code="not-a-real-code")
         self.assertLess(scan.status_code, 500)
         self.assertLess(self.nurse.get("/attendance").status_code, 500)
-        self.assertIn(page.count("#"), range(0, 99))  # history page rendered
+        self.assertIn(page.count("#"), range(0, 99))
 
     def test_bad_input_is_refused_not_crashed(self):
         junk = ("", " ", "x" * 5000, "<script>alert(1)</script>", "'; DROP TABLE users;--", "\u0000", "💊" * 50)

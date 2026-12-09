@@ -1,11 +1,3 @@
-"""AI reading with a hosted vision model, called over HTTPS.
-
-Groq is the main model (GROQ_API_KEY). Cohere Command A Vision is the backup (COHERE_API_KEY): if Groq fails or
-reaches its limit, the same question goes to Cohere. Any other service with an OpenAI-style /chat/completions
-endpoint can be the main one (AI_API_URL). The photo leaves the server, so callers
-must only send documents the uploader has confirmed are samples or anonymised.
-Everything returned here is unverified and is checked again before it is shown.
-"""
 import base64
 import io
 import json
@@ -25,7 +17,6 @@ COHERE_URL, COHERE_MODEL = "https://api.cohere.ai/compatibility/v1", "command-a-
 PROVIDERS = {"api.groq.com": "Groq", "api.cohere.ai": "Cohere", "api.cohere.com": "Cohere",
              "openrouter.ai": "OpenRouter"}
 BASE = os.path.dirname(os.path.abspath(__file__))
-# the website and ai_check.py must find the same key: .env, then instance/ai.env (which wins)
 DOTENV = os.path.join(BASE, ".env")
 ENV_FILE = os.path.join(BASE, "instance", "ai.env")
 USER_AGENT = (
@@ -59,8 +50,6 @@ Reply with JSON only:
             "unclear": false}]}
 If this is not a prescription or nothing is readable, return an empty items list."""
 
-# Medicines the AI could not read clearly are never shown to the patient as a guess. When this many are
-# unclear, nothing from the reading is shown and the patient is told to share the photo with the clinic.
 TOO_UNCLEAR = 3
 
 
@@ -72,7 +61,6 @@ def how_many_unreadable(items):
     return sum(unreadable(i) for i in items)
 
 
-# what is kept for each medicine, and can be corrected by staff
 DETAILS = ("medicine", "dosage", "form", "amount", "route", "frequency", "timing", "duration",
            "quantity", "instructions")
 
@@ -80,16 +68,15 @@ _http = requests.Session()
 _http.headers.update({"User-Agent": USER_AGENT})
 
 
-rest = {"until": 0}  # the main service is skipped until this time after it fails
-fell_back = {"why": ""}  # why the last question went to the backup, empty if the main service answered
+rest = {"until": 0}
+fell_back = {"why": ""}
 
 
 class AIError(RuntimeError):
-    """A failure with a message that is safe and useful to show clinic staff."""
+    pass
 
 
 def settings():
-    """Environment variables first (hosting dashboards), then the ai.env file (own computer)."""
     saved = {}
     for path in (DOTENV, ENV_FILE):
         try:
@@ -105,11 +92,10 @@ def settings():
         return os.environ.get(name) or saved.get(name) or default
 
     backup_key = get("COHERE_API_KEY")
-    # with a backup, do not make people wait long: after AI_TIMEOUT seconds the backup answers
     try:
         timeout = min(max(int(get("AI_TIMEOUT", "40" if backup_key else "90")), 5), 300)
     except ValueError:
-        timeout = 40 if backup_key else 90  # a typo in the setting must not stop the reader
+        timeout = 40 if backup_key else 90
     url = get("AI_API_URL", GROQ_URL).rstrip("/")
     host = urlparse(url).hostname or url
     main = {"url": url, "host": host, "provider": PROVIDERS.get(host, host),
@@ -122,12 +108,11 @@ def settings():
     backup = {"url": curl, "host": chost, "provider": PROVIDERS.get(chost, chost), "key": backup_key,
               "model": get("COHERE_MODEL", COHERE_MODEL), "timeout": timeout}
     if not main["key"]:
-        return backup  # only the backup has a key: it does the work alone
+        return backup
     return dict(main, backup=backup)
 
 
 def save_env(path, updates):
-    """Write NAME=value lines to an env file, keeping the other lines. The file is private to its owner."""
     try:
         with open(path, encoding="utf-8-sig") as f:
             lines = [l.rstrip("\r\n") for l in f if l.partition("=")[0].strip() not in updates]
@@ -148,7 +133,6 @@ def problem(cfg):
 
 
 def _probe(cfg, fresh):
-    """(ok, message) for one service. With fresh=True the service is contacted."""
     if problem(cfg):
         return False, problem(cfg)
     if fresh:
@@ -172,7 +156,6 @@ def _probe(cfg, fresh):
 
 
 def status(fresh=False):
-    """{"ok", "model", "provider", "message"}. With fresh=True the services are contacted."""
     cfg = settings()
     backup = cfg.get("backup")
     result = {"ok": False, "model": cfg["model"], "provider": cfg["provider"], "message": ""}
@@ -200,7 +183,6 @@ def available():
 
 
 def image_data(path):
-    # re-encode: smaller upload, and camera metadata (including location) is dropped
     with Image.open(path) as im:
         im = ImageOps.exif_transpose(im).convert("RGB")
         im.thumbnail((1568, 1568))
@@ -210,10 +192,9 @@ def image_data(path):
 
 
 def chat(cfg, prompt, image, as_json):
-    """One question to the main service, or to the backup when the main one fails."""
     backup = cfg.get("backup")
     if backup and time.time() < rest["until"]:
-        return _chat(backup, prompt, image, as_json)  # the main service failed a moment ago: do not wait for it again
+        return _chat(backup, prompt, image, as_json)
     try:
         answer = _chat(cfg, prompt, image, as_json)
         if answer or not cfg.get("backup"):
@@ -223,13 +204,12 @@ def chat(cfg, prompt, image, as_json):
     except AIError as error:
         if not cfg.get("backup"):
             raise
-        fell_back["why"] = f"{cfg['provider']} failed: {error}"  # shown by ai_check.py and the AI page
+        fell_back["why"] = f"{cfg['provider']} failed: {error}"
         rest["until"] = time.time() + 60
         return _chat(cfg["backup"], prompt, image, as_json)
 
 
 def _chat(cfg, prompt, image, as_json):
-    """One question to one service. Returns the candidate answer texts, best first."""
     body = {"model": cfg["model"], "temperature": 0, "max_tokens": 3000,
             "messages": [{"role": "user", "content": [
                 {"type": "text", "text": prompt},
@@ -237,9 +217,9 @@ def _chat(cfg, prompt, image, as_json):
     if as_json:
         body["response_format"] = {"type": "json_object"}
     if cfg["host"] == "api.groq.com" and cfg["model"].startswith("qwen/"):
-        body["reasoning_effort"] = "none"  # answer directly instead of thinking out loud
+        body["reasoning_effort"] = "none"
     if cfg["host"] == "openrouter.ai":
-        body["provider"] = {"data_collection": "deny"}  # skip providers that keep prompts
+        body["provider"] = {"data_collection": "deny"}
     for attempt in (1, 2):
         try:
             resp = _http.post(
@@ -263,7 +243,7 @@ def _chat(cfg, prompt, image, as_json):
                 continue
         break
     if code == 400 and as_json:
-        return []  # some models refuse JSON mode; the caller asks again without it
+        return []
     if code != 200:
         reason = {401: "rejected the API key", 403: "refused access", 404: "does not offer this model",
                   413: "says the photo is too large", 429: "free limit reached. Try again later"}.get(code)
@@ -282,7 +262,6 @@ def _chat(cfg, prompt, image, as_json):
 
 
 def converse(system, turns):
-    """A text conversation with the main service, or the backup when the main one fails."""
     cfg = ready()
     try:
         return _converse(cfg, system, turns)
@@ -310,7 +289,6 @@ def _converse(cfg, system, turns):
         text = resp.json()["choices"][0]["message"]["content"] or ""
     except (ValueError, KeyError, IndexError, TypeError):
         raise AIError(f"{cfg['provider']} sent an answer that could not be read.")
-    # never show the model's private reasoning; drop markdown the page would print as symbols
     text = re.sub(r"<think>.*?(</think>|$)", "", text, flags=re.S).replace("**", "").strip()
     if not text:
         raise AIError("The reply was empty.")
@@ -318,7 +296,6 @@ def _converse(cfg, system, turns):
 
 
 def find_json(text, required):
-    """First JSON object in the text that has the required key."""
     decoder = json.JSONDecoder()
     for match in re.finditer(r"\{", text):
         try:
@@ -338,7 +315,6 @@ def ready():
 
 
 def ask(path, prompt, required):
-    """Ask for JSON, retrying once without JSON mode."""
     cfg = ready()
     image = image_data(path)
     for as_json in (True, False):
@@ -363,11 +339,11 @@ def parse_items(data):
         item = {f: clean(raw.get(f)) for f in DETAILS}
         item["written"] = clean(raw.get("written"), 400)
         hashed = re.match(r"\s*#\s*(\d+)\s*$", str(item.get("amount") or ""))
-        if hashed:  # "#12" is how many to dispense in total, not the dose each time
+        if hashed:
             item["quantity"] = item.get("quantity") or hashed.group(1)
             item["amount"] = ""
         for field in ("amount", "route", "frequency", "timing", "duration", "instructions"):
-            item[field] = explain.spell_out(item[field])  # full words, never the doctor's short codes
+            item[field] = explain.spell_out(item[field])
         if item["medicine"] or raw.get("unclear"):
             item.update(unclear=raw.get("unclear") not in (False, "false"), source=item["medicine"],
                         confidence=None)
@@ -388,7 +364,6 @@ def read_prescription(path):
 
 
 def transcribe(path):
-    """Last resort for models that cannot produce JSON: plain text, parsed here."""
     texts = chat(ready(), TRANSCRIBE_PROMPT, image_data(path), False)
     text = texts[0][:5000] if texts else ""
     if not text or text.upper() == "NONE":
@@ -397,12 +372,11 @@ def transcribe(path):
         raise AIError("The AI replied, but not in the expected format.")
     items = recognition.parse([(line, 0) for line in text.splitlines() if line.strip()])
     for item in items:
-        item["unclear"] = True  # always needs a clinician
+        item["unclear"] = True
     return {"raw_text": text, "items": items}
 
 
 def check_items(items, engine):
-    """Automatic safety checks. An item with any warning is not shown in full to the patient."""
     drugs = recognition.load_drugs()
     by_name = {d["name"].lower(): d for d in drugs}
     seen = {}

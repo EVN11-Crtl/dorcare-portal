@@ -13,7 +13,6 @@ import idcard
 import recognition
 from app import create_app
 
-# tests must never touch a real database that this computer is connected to
 os.environ.pop("PORTAL_DATABASE_URL", None)
 
 PW = "test-password-123"
@@ -80,16 +79,16 @@ class PortalTest(PortalBase):
         self.assertEqual(r.status_code, 200)
         for link in ('href="/login"', 'href="/register"', "/static/landing.css"):
             self.assertIn(link, page)
-        self.assertNotIn("Set-Cookie", r.headers)  # just looking leaves nothing behind
-        self.assertNotRegex(page, r'\sstyle=|<script(?![^>]*\ssrc=)')  # the security policy would block these
-        self.assertNotIn("landing.css", self.a.get("/").get_data(as_text=True))  # signed in: their own home
+        self.assertNotIn("Set-Cookie", r.headers)
+        self.assertNotRegex(page, r'\sstyle=|<script(?![^>]*\ssrc=)')
+        self.assertNotIn("landing.css", self.a.get("/").get_data(as_text=True))
         self.assertIn("/login", c.get("/history").headers["Location"])
 
     def test_lab_flow_and_privacy(self):
         self.post(self.a, "/labs", test_type="Blood test", file=(io.BytesIO(b"%PDF-1.4 x"), "r.pdf"))
         self.assertEqual(self.b.get("/labs/1").status_code, 404)
         self.assertEqual(self.b.get("/labs/1/file").status_code, 404)
-        self.assertEqual(self.admin.get("/labs/1").status_code, 200)  # admin may view
+        self.assertEqual(self.admin.get("/labs/1").status_code, 200)
         self.post(self.nurse, "/records/lab/1/status", stage="pending")
         self.assertNotIn(b"Completed", self.a.get("/labs/1").data)
         self.post(self.doc, "/records/lab/1/status", stage="completed", note="Within normal range")
@@ -117,13 +116,13 @@ class PortalTest(PortalBase):
         self.post(self.a, "/prescriptions", file=(png(["Amoxicillin 500 mg TID", "Paracetamol 500mg q6h PRN"]), "p.png"))
         page = self.a.get("/prescriptions/1").data
         self.assertIn(b"No reading yet", page)
-        self.assertNotIn(b"Amoxicillin", page)  # the printed-text draft is for the clinic's editor only
+        self.assertNotIn(b"Amoxicillin", page)
         self.share(self.a)
         self.assertIn(b"Amoxicillin", self.nurse.get("/prescriptions/1").data)
         fields = dict(medicine="Amoxicillin", dosage="500 mg", frequency="three times a day", instructions="")
-        self.post(self.nurse, "/prescriptions/1", action="wrong", **fields)  # notes are optional
+        self.post(self.nurse, "/prescriptions/1", action="wrong", **fields)
         self.assertIn(b"ask the clinic what to correct", self.a.get("/prescriptions/1").data)
-        self.post(self.nurse, "/prescriptions/1", action="complete", **fields)  # one press, no tick box
+        self.post(self.nurse, "/prescriptions/1", action="complete", **fields)
         self.assertIn(b"three times a day", self.a.get("/prescriptions/1").data)
 
     def test_every_status_saves_with_blank_notes(self):
@@ -165,7 +164,7 @@ class PortalTest(PortalBase):
         self.post(self.doc, "/certificates/1", action="approve", remarks="Fit", valid_until=until, sign="1", password="bad")
         self.assertEqual(self.a.get("/certificates/1/pdf").status_code, 404)
         self.post(self.doc, "/certificates/1", action="approve", remarks="line\n" * 60, valid_until=until, sign="1", password=PW)
-        self.assertEqual(self.a.get("/certificates/1/pdf").status_code, 404)  # too long for one page
+        self.assertEqual(self.a.get("/certificates/1/pdf").status_code, 404)
         self.post(self.doc, "/certificates/1", action="approve", remarks="Fit", valid_until=until, sign="1", password=PW)
         pdf = self.a.get("/certificates/1/pdf")
         self.assertTrue(pdf.data.startswith(b"%PDF"))
@@ -210,7 +209,7 @@ class AdminTest(PortalBase):
     def test_submissions_status_workflow_and_export(self):
         self.submit_all()
         names = {"prescription": b"Prescription Upload #1", "lab": b"Laboratory Result #1", "certificate": b"Medical Certificate #1"}
-        for kind, own in names.items():  # one tab per category, nothing mixed in
+        for kind, own in names.items():
             rows = self.admin.get(f"/admin/submissions/{kind}").data.split(b"<main")[1]
             self.assertIn(own, rows)
             for other in names.values():
@@ -226,14 +225,14 @@ class AdminTest(PortalBase):
         self.assertEqual(self.stage("labs"), ("wrong", "pending"))
         self.assertIn(b"Page is cut off", self.a.get("/").data)
         self.post(self.admin, "/records/lab/1/status", stage="completed", note="Filed")
-        self.assertEqual(self.stage("labs"), ("completed", "pending"))  # closed, not reviewed
+        self.assertEqual(self.stage("labs"), ("completed", "pending"))
         self.assertNotIn(b"not a medical review", self.a.get("/labs/1").data)
         self.post(self.nurse, "/records/lab/1/status", stage="wrong", note="Page is cut off")
         self.post(self.nurse, "/records/lab/1/status", stage="completed", note="Checked")
         self.assertEqual(self.stage("labs"), ("completed", "reviewed"))
         for url, kind in (("/records/prescription/1/status", "prescriptions"),
                           ("/records/certificate/1/status", "certs")):
-            self.post(self.doc, url, stage="completed", note="x")  # needs the form or a signature
+            self.post(self.doc, url, stage="completed", note="x")
             self.assertEqual(self.stage(kind)[0], "pending")
         self.assertEqual(self.post(self.a, "/records/lab/1/status", stage="pending").status_code, 403)
         for kind in ("prescription", "certificate"):
@@ -269,9 +268,9 @@ class AdminTest(PortalBase):
         patient = self.a.get("/prescriptions/1").data
         for text in (b"250 mg", b"and corrected"):
             self.assertIn(text, patient)
-        for gone in (b"Inom ug usa", b"dose misread", b"In plain words", b"Take with food"):  # removed fields are ignored
+        for gone in (b"Inom ug usa", b"dose misread", b"In plain words", b"Take with food"):
             self.assertNotIn(gone, patient)
-        self.post(self.doc, "/records/prescription/1/status", stage="pending")  # reopen
+        self.post(self.doc, "/records/prescription/1/status", stage="pending")
         patient = self.a.get("/prescriptions/1").data
         self.assertNotIn(b"250 mg", patient)
         self.assertNotIn(b"500 mg", patient)
@@ -297,7 +296,7 @@ class AdminTest(PortalBase):
 
     def test_admin_edits_user_and_resets_password(self):
         self.post(self.admin, "/admin/users/4", action="save", name="Renamed", id_number="Z-1",
-                  email="a@t.test", role="admin")  # cannot promote to admin
+                  email="a@t.test", role="admin")
         self.assertNotIn(b"Renamed", self.admin.get("/admin").data)
         self.post(self.admin, "/admin/users/4", action="save", name="Renamed", id_number="Z-1",
                   email="a@t.test", role="staff")
@@ -345,12 +344,12 @@ class AITest(PortalBase):
         page = self.a.get("/prescriptions/1").data
         for text in (b"every 6 hours", b"650 mg", b"Not yet checked", b"Possible double dose", b"How to take it",
                      b"could not be read", b"Please share this with the clinic"):
-            self.assertIn(text, page)  # what was read is shown at once, clearly labelled
-        self.assertNotIn(b"Zzyzx", page)  # what could not be read is not shown as a guess
+            self.assertIn(text, page)
+        self.assertNotIn(b"Zzyzx", page)
         self.assertNotIn(b"9 g", page)
         self.share(self.a)
         self.assertIn(b"Possible double dose", self.nurse.get("/prescriptions/1").data)
-        self.assertIn(b"Zzyzx", self.nurse.get("/prescriptions/1").data)  # the clinic still sees the guess to correct it
+        self.assertIn(b"Zzyzx", self.nurse.get("/prescriptions/1").data)
         self.assertIn(b"650 mg", self.admin.get("/prescriptions/1").data)
 
     def test_when_too_many_are_unclear_nothing_is_shown_and_the_clinic_is_asked(self):
@@ -408,7 +407,7 @@ class AITest(PortalBase):
             self.assertIn(b"every 6 hours", self.a.get("/prescriptions/1").data)
             self.post(self.nurse, "/prescriptions/1", action="pending", medicine="Biogesic", dosage="250 mg",
                       frequency="", instructions="")
-            self.assertNotIn(b"every 6 hours", self.a.get("/prescriptions/1").data)  # clinician took over
+            self.assertNotIn(b"every 6 hours", self.a.get("/prescriptions/1").data)
             self.assertEqual(self.post(self.a, "/prescriptions/1", action="reread").status_code, 403)
 
     def test_bad_ai_answers_fall_back(self):
@@ -428,7 +427,7 @@ class AITest(PortalBase):
             self.post(self.a, "/labs", file=(png(), "r.png"))
         self.assertEqual(post.call_count, 0)
         con = sqlite3.connect(os.path.join(self.tmp.name, "portal.db"))
-        con.execute("""UPDATE labs SET ai='{"summary": "Cafergot Suppositories", "values": []}'""")  # saved earlier
+        con.execute("""UPDATE labs SET ai='{"summary": "Cafergot Suppositories", "values": []}'""")
         con.commit(); con.close()
         for c in (self.doc, self.nurse, self.admin, self.a):
             page = c.get("/labs/1").data
@@ -445,10 +444,10 @@ class AITest(PortalBase):
             self.a = self.login("a@t.test")
             self.upload()
             self.assertIn(b"Reading your photo", self.a.get("/prescriptions/1").data)
-            create_app({"DATA_DIR": self.tmp.name, "TESTING": True})  # a restart marks cut-off jobs
+            create_app({"DATA_DIR": self.tmp.name, "TESTING": True})
             self.assertNotIn(b"Reading your photo", self.a.get("/prescriptions/1").data)
             gate.set()
-            self.app.extensions["reader"].pool.shutdown(wait=True)  # finish before clean-up
+            self.app.extensions["reader"].pool.shutdown(wait=True)
 
 
 class NotificationTest(PortalBase):
@@ -477,7 +476,7 @@ class NotificationTest(PortalBase):
         self.assertFalse(self.marked(self.admin))
         self.assertEqual(self.count(self.admin), 0)
         self.assertIn(b"0 found", self.admin.get("/admin/submissions/prescription?unopened=1").data)
-        self.assertTrue(self.marked(self.nurse))  # each person has their own marks
+        self.assertTrue(self.marked(self.nurse))
 
     def test_changes_reach_patient_and_other_staff(self):
         self.upload()
@@ -485,11 +484,11 @@ class NotificationTest(PortalBase):
             c.get("/prescriptions/1")
         self.post(self.nurse, "/prescriptions/1", action="pending", medicine="Amoxicillin", dosage="500 mg",
                   frequency="", instructions="")
-        self.assertEqual(self.count(self.a), 0)  # hidden edits are not announced to the patient
+        self.assertEqual(self.count(self.a), 0)
         self.post(self.nurse, "/prescriptions/1", action="complete", medicine="Amoxicillin", dosage="500 mg",
                   frequency="", instructions="")
         self.assertEqual(self.count(self.a), 1)
-        self.assertEqual(self.count(self.nurse), 0)  # not told about own action
+        self.assertEqual(self.count(self.nurse), 0)
         self.assertEqual(self.count(self.admin), 2)
         self.assertTrue(self.marked(self.a, "/"))
         self.assertIn(b'class="count mark"', self.a.get("/prescriptions").data)
@@ -497,7 +496,7 @@ class NotificationTest(PortalBase):
         self.assertIn(b"is completed", page)
         self.post(self.a, "/notifications/read")
         self.assertEqual(self.count(self.a), 0)
-        self.assertTrue(self.marked(self.a, "/"))  # still not opened
+        self.assertTrue(self.marked(self.a, "/"))
         self.a.get("/prescriptions/1")
         self.assertFalse(self.marked(self.a, "/"))
 
@@ -566,13 +565,13 @@ class ShareTest(PortalBase):
             self.assertEqual(self.post(c, "/records/prescription/1/status", stage="wrong").status_code, 404)
         self.assertNotIn(b'href="/prescriptions/1"', self.nurse.get("/prescriptions").data)
         self.assertEqual(self.post(self.nurse, "/prescriptions/1", action="complete").status_code, 404)
-        self.assertEqual(len(self.admin.get("/admin/submissions/prescription?format=csv").data.splitlines()), 1)  # header only
+        self.assertEqual(len(self.admin.get("/admin/submissions/prescription?format=csv").data.splitlines()), 1)
 
     def test_sharing_tells_the_clinic_once(self):
         self.assertEqual(self.share(self.b).status_code, 404)
         self.assertEqual(self.share(self.nurse).status_code, 404)
         self.share(self.a)
-        self.share(self.a)  # a second press changes nothing
+        self.share(self.a)
         self.assertEqual([self.count(c) for c in (self.admin, self.doc, self.nurse, self.a)], [1, 1, 1, 0])
         self.assertEqual(self.share(self.nurse).status_code, 403)
         page = self.a.get("/prescriptions/1").data
@@ -584,14 +583,14 @@ class ShareTest(PortalBase):
     def test_upgrade_keeps_earlier_uploads_with_the_clinic(self):
         path = os.path.join(self.tmp.name, "portal.db")
         con = sqlite3.connect(path)
-        con.execute("DROP INDEX prescriptions_shared")  # the earlier version had no such index
+        con.execute("DROP INDEX prescriptions_shared")
         con.execute("ALTER TABLE prescriptions DROP COLUMN shared_at")
         con.commit(); con.close()
         create_app({"DATA_DIR": self.tmp.name, "TESTING": True})
         self.assertEqual(self.nurse.get("/prescriptions/1").status_code, 200)
         with ai_running(), fake_ai(self.RX):
             self.post(self.a, "/prescriptions", file=(png(), "p.png"))
-        create_app({"DATA_DIR": self.tmp.name, "TESTING": True})  # a restart must not share new private uploads
+        create_app({"DATA_DIR": self.tmp.name, "TESTING": True})
         self.assertEqual(self.nurse.get("/prescriptions/2").status_code, 404)
 
 
@@ -600,7 +599,7 @@ class WordingTest(PortalBase):
         self.post(self.a, "/labs", file=(io.BytesIO(b"%PDF-1.4"), "r.pdf"))
         self.post(self.a, "/certificates", purpose="Trip")
         self.post(self.doc, "/records/lab/1/status", stage="completed")
-        con = sqlite3.connect(os.path.join(self.tmp.name, "portal.db"))  # wording saved by the old version
+        con = sqlite3.connect(os.path.join(self.tmp.name, "portal.db"))
         con.execute("INSERT INTO logs(user_id,actor_id,action,created) VALUES(4,4,'Lab #9 marked Pending','2026-01-01')")
         con.execute("UPDATE notifications SET text='New certificate request #1 from a' WHERE kind='certificate'")
         con.commit(); con.close()
@@ -669,9 +668,9 @@ class HealthChatTest(PortalBase):
             self.assertEqual(post.call_count, 0)
             self.assertEqual(self.page().count('class="msg alert"'), 3)
             self.assertIn("Call 911", self.page())
-            self.send("my head hurts")  # an ordinary message still gets the AI, without the urgent ones
+            self.send("my head hurts")
             self.assertEqual([m["content"] for m in post.call_args.kwargs["json"]["messages"][1:]], ["my head hurts"])
-        self.assertEqual(self.count(self.doc), 0)  # nothing reaches the clinic unasked
+        self.assertEqual(self.count(self.doc), 0)
 
     def test_after_self_harm_words_the_ai_stays_out(self):
         for text in ("I want to die", "gusto na ko mamatay", "gusto ko maghikog"):
@@ -693,7 +692,7 @@ class HealthChatTest(PortalBase):
         self.assertNotIn("Health Chat #1", self.page(self.doc, "/doctor-requests"))
         self.assertEqual(self.post(self.doc, "/chat/1/reply", body="hi").status_code, 404)
         self.post(self.a, "/chat/request")
-        self.post(self.a, "/chat/request")  # asking twice tells the clinic once
+        self.post(self.a, "/chat/request")
         self.assertEqual([self.count(c) for c in (self.admin, self.doc, self.nurse, self.b)], [1, 1, 1, 0])
         self.assertIn('class="count mark"', self.page(self.doc, "/doctor-requests"))
         self.assertIn("1 waiting for a doctor", self.page(self.admin, "/"))
@@ -707,11 +706,11 @@ class HealthChatTest(PortalBase):
         last = self.a.get("/chat/1/updates").get_json()["messages"][-1]["id"]
         self.post(self.doc, "/chat/1/reply", body="How long has it hurt?")
         self.post(self.doc, "/chat/1/reply", body="Any fever?")
-        self.assertEqual(self.count(self.a), 1)  # one notice, not one per message
+        self.assertEqual(self.count(self.a), 1)
         news = self.a.get(f"/chat/1/updates?after={last}").get_json()
         self.assertEqual([m["body"] for m in news["messages"]], ["How long has it hurt?", "Any fever?"])
         self.assertEqual((news["status"], news["messages"][0]["who"]), ("doctor", "doc · Doctor"))
-        self.assertEqual(self.count(self.a), 0)  # seen on screen
+        self.assertEqual(self.count(self.a), 0)
         self.assertNotIn("Set-Cookie", self.a.get("/chat/1/updates").headers)
         self.post(self.admin, "/chat/1/reply", body="The doctor is coming.")
         self.assertIn("Admin · Admin, not a doctor", self.page())
@@ -721,7 +720,7 @@ class HealthChatTest(PortalBase):
         self.assertIn("Earlier chats", self.page())
         self.assertIn("Any fever?", self.page(url="/chat/1"))
         self.send("new problem")
-        self.assertEqual(self.doc.get("/chat/2").status_code, 404)  # a new chat is private again
+        self.assertEqual(self.doc.get("/chat/2").status_code, 404)
 
     def test_ai_off_or_failing_still_offers_a_doctor(self):
         with ai_running(False):
@@ -745,7 +744,7 @@ class HealthChatTest(PortalBase):
         with ai_running(False):
             self.send("I also have a fever")
         page = self.page()
-        self.assertIn("Do not take ibuprofen or aspirin", page)  # sourced facts work without the AI
+        self.assertIn("Do not take ibuprofen or aspirin", page)
         self.assertIn("Safe to do now", page)
 
     def test_ai_replies_that_name_medicine_or_dose_are_held_back(self):
@@ -772,7 +771,7 @@ class HealthChatTest(PortalBase):
     def test_three_dots_menu_ends_or_renews_a_chat(self):
         page = self.page()
         self.assertIn("Chat options", page)
-        self.assertEqual(page.count("<button disabled>"), 2)  # nothing to end yet
+        self.assertEqual(page.count("<button disabled>"), 2)
         with ai_running(False):
             self.send("my head hurts")
         for label in ("End Chat", "Request New Chat"):
@@ -784,12 +783,12 @@ class HealthChatTest(PortalBase):
         self.assertIn("ended", self.page(url="/chat/1"))
         with ai_running(False):
             self.send("second chat")
-        self.post(self.a, "/chat/1/new")  # from an old chat: the open one is left alone
+        self.post(self.a, "/chat/1/new")
         self.assertIn("second chat", self.page())
         self.post(self.a, "/chat/2/new")
         page = self.page()
         self.assertNotIn("second chat", page)
-        self.assertIn("Health Chat #2", page)  # kept under Earlier chats
+        self.assertIn("Health Chat #2", page)
 
     def test_certificate_status_needs_remarks(self):
         self.post(self.a, "/certificates", purpose="Trip")
@@ -807,12 +806,10 @@ class HealthChatTest(PortalBase):
             page = c.get(url).data.decode()
             self.assertIn("Status Notes / Remarks (required", page)
             self.assertRegex(page, r"<textarea[^>]* required")
-        # the admin can close it without any signature; the doctor can still issue it
         self.post(self.admin, "/records/certificate/1/status", stage="completed", note="Given on paper")
         self.assertEqual(row(), ("completed", "pending"))
         self.assertIn(b"no certificate file", self.a.get("/certificates/1").data)
         self.assertEqual(self.a.get("/certificates/1/pdf").status_code, 404)
-        # no signature on file and no password
         self.post(self.doc, "/certificates/1", action="approve", remarks="Fit", valid_until=until)
         self.assertEqual(row(), ("completed", "approved"))
         self.assertTrue(self.a.get("/certificates/1/pdf").data.startswith(b"%PDF"))
@@ -930,7 +927,6 @@ class DetailTest(PortalBase):
         self.assertIn("Corrected by office", self.page(self.nurse))
         self.assertEqual(self.post(self.admin, "/prescriptions/1", action="complete", **self.fields()).status_code, 403)
         self.assertEqual(self.post(self.a, "/prescriptions/1", action="correct", **self.fields()).status_code, 403)
-        # after a clinician has reviewed it, the office can no longer change it
         self.post(self.nurse, "/prescriptions/1", action="complete", **self.fields())
         self.assertNotIn('value="correct"', self.page(self.admin))
         self.assertEqual(self.post(self.admin, "/prescriptions/1", action="correct", **self.fields()).status_code, 409)
@@ -972,9 +968,9 @@ class DeskTest(PortalBase):
         self.post(self.admin, f"/people/{uid}", action="in", purpose="Consultation")
         self.post(self.admin, f"/people/{uid}", action="out")
         self.assertEqual(self.admin.get("/attendance?format=csv").data.count(b"Consultation"), 1)
-        self.post(self.a, "/account", action="new_qr")  # no longer exists
+        self.post(self.a, "/account", action="new_qr")
         create_app({"DATA_DIR": self.tmp.name, "TESTING": True})
-        self.assertEqual(self.user("a@t.test")[1], token)  # issued once, never replaced
+        self.assertEqual(self.user("a@t.test")[1], token)
         con = sqlite3.connect(os.path.join(self.tmp.name, "portal.db"))
         with self.assertRaises(sqlite3.IntegrityError):
             con.execute("UPDATE users SET qr_token=? WHERE email='b@t.test'", (token,))
@@ -1021,7 +1017,7 @@ class DeskTest(PortalBase):
         self.assertIn(b"New Name", page)
         self.assertIn(b"Penicillin", page)
         self.assertNotIn(b"HACK", page)
-        self.post(self.a, "/account", action="profile", name="X", email="new@t.test")  # no password
+        self.post(self.a, "/account", action="profile", name="X", email="new@t.test")
         self.assertIn(b"a@t.test", self.a.get("/account").data)
 
     def test_upgrade_keeps_old_data(self):
@@ -1031,14 +1027,13 @@ class DeskTest(PortalBase):
         con.execute("INSERT INTO users(email,password,name,id_number,role) VALUES('o@t','x','Old','7','student')")
         con.commit(); con.close()
         create_app({"DATA_DIR": old.name, "TESTING": True})
-        create_app({"DATA_DIR": old.name, "TESTING": True})  # safe to run twice
+        create_app({"DATA_DIR": old.name, "TESTING": True})
         con = sqlite3.connect(os.path.join(old.name, "portal.db"))
         self.assertTrue(con.execute("SELECT qr_token FROM users WHERE name='Old'").fetchone()[0])
         con.close(); old.cleanup()
 
 
 class ReaderTest(unittest.TestCase):
-    """The ways a hosted service can answer."""
     GOOD = json.dumps({"transcription": "x", "items": [{"medicine": "Cetirizine", "unclear": False}]})
 
     def setUp(self):
@@ -1104,7 +1099,7 @@ class ReaderTest(unittest.TestCase):
                 self.assertFalse(ai_reader.status()["ok"])
                 with open(ai_reader.DOTENV, "w") as f:
                     f.write("AI_API_KEY=from-dotenv\n")
-                self.assertEqual(ai_reader.settings()["key"], "from-dotenv")  # same file ai_check.py reads
+                self.assertEqual(ai_reader.settings()["key"], "from-dotenv")
                 with open(ai_reader.ENV_FILE, "w", encoding="utf-8-sig") as f:
                     f.write('# mine\nAI_API_KEY="abc"\n')
                 self.assertEqual(ai_reader.settings()["key"], "abc")

@@ -25,10 +25,8 @@
 {%- endif %}</svg>
 {%- endmacro %}
 
-{# the one indicator used everywhere: a yellow circle with the number not opened #}
 {% macro unopened(n) %}{% if n %}<b class="count mark" title="Not opened yet">{{ n }}<span class="sr-only"> not opened</span></b>{% endif %}{% endmacro %}
 
-{# one medicine, explained for the patient #}
 {% macro medicine_card(i, unchecked=false) %}<div class="card medicine">
   <h2>{{ i.medicine or 'Medicine name could not be read' }}{% if i.dosage %} {{ i.dosage }}{% endif %}{% if unchecked and i.unclear %} <span class="tag pending">AI is not sure</span>{% endif %}</h2>
   {% set how = how_to_take(i) %}
@@ -51,12 +49,11 @@
 
 {% macro badge(pair) %}<span class="tag {{ pair[0] }}">{{ pair[1] }}</span>{% endmacro %}
 
-{# the simple status control: one notes box, only buttons that work #}
 {% macro status_card(kind, r, user, csrf, choices, pair, note_label='Notes / remarks (optional)') %}
 <form class="card status-card" method="post" action="{{ url_for('record_status', kind=kind, rid=r.id) }}" data-loading="Saving…">
   <input type="hidden" name="csrf" value="{{ csrf }}">
   <div class="card-head"><h2>Status</h2>{{ badge(pair) }}</div>
-  {# prescriptions have no notes box; certificates cannot change status without one #}
+
   {% if kind != 'prescription' %}{% if r.stage_note %}<p class="muted">Current note: {{ r.stage_note }}</p>{% endif %}
   <label>{{ 'Status Notes / Remarks (required)' if kind == 'certificate' else note_label }} <textarea name="note" rows="3" maxlength="2000"{% if kind == 'certificate' %} required{% endif %}></textarea></label>{% endif %}
   <div class="segmented">{% if kind == 'certificate' and 'completed' not in choices %}<button type="button" class="seg" disabled>Completed</button>{% endif %}{% for s in choices %}<button name="stage" value="{{ s }}" class="seg {{ s }}{% if r.stage == s %} current{% endif %}">{% if s == 'wrong' %}{{ 'Wrong Prescription' if kind == 'prescription' else 'Wrong Submission' }}{% else %}{{ s|title }}{% endif %}</button>{% endfor %}</div>
@@ -75,5 +72,4 @@
 <select name="course">{% if not chosen %}<option value="">{{ blank }}</option>{% elif chosen not in groups|map(attribute=1)|sum(start=[]) %}<option value="">{{ chosen }}</option>{% endif %}{% for heading, names in groups %}<optgroup label="{{ heading }}">{% for c in names %}<option{% if c == chosen %} selected{% endif %}>{{ c }}</option>{% endfor %}</optgroup>{% endfor %}</select>
 {%- endmacro %}
 
-{# previous and next, for lists too long for one page #}
 {% macro pager(endpoint, p, keep={}) %}{% if p.pages > 1 %}<p class="pager"><span class="muted">{{ p.total }} found · page {{ p.page }} of {{ p.pages }}</span>{% if p.page > 1 %}<a class="button secondary small" href="{{ url_for(endpoint, page=p.page-1, **keep) }}">Previous</a>{% endif %}{% if p.page < p.pages %}<a class="button secondary small" href="{{ url_for(endpoint, page=p.page+1, **keep) }}">Next</a>{% endif %}</p>{% endif %}{% endmacro %}

@@ -107,7 +107,7 @@ class SpellOut(unittest.TestCase):
                 "timing": "prn pain", "instructions": "In rect, i HS, prn pain.", "written": "Sig: In rect, i HS, prn pain."}]})
         self.assertEqual(items[0]["frequency"], "one at bedtime")
         self.assertEqual(items[0]["timing"], "only when needed for pain")
-        self.assertIn("Sig:", items[0]["written"])  # the original line stays as written
+        self.assertIn("Sig:", items[0]["written"])
 
     def test_hash_number_is_the_total_not_the_dose(self):
         import ai_reader

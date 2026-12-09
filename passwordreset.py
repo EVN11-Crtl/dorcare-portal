@@ -1,4 +1,3 @@
-"""Forgot password: a one-time link sent to the account's email, good for 30 minutes."""
 import hashlib
 import secrets
 from datetime import timedelta
@@ -19,7 +18,7 @@ def migrate(conn):
 
 
 def digest(token):
-    return hashlib.sha256(token.encode()).hexdigest()  # the database never holds a usable link
+    return hashlib.sha256(token.encode()).hexdigest()
 
 
 def register(app, h, outbox):
@@ -40,13 +39,12 @@ def register(app, h, outbox):
                 flash("Too many requests from this connection. Try again in an hour.")
                 return render_template("forgot.html", ready=ready), 429
             u = h.one("SELECT id, email FROM users WHERE email=? AND active=1", email)
-            # the same answer either way, so nobody can find out who has an account
             if u and h.limits.allow(("forgot for", email), 3, 3600):
                 token = secrets.token_urlsafe(32)
                 h.run("DELETE FROM reset_tokens WHERE user_id=? OR created<?", u["id"], oldest())
                 h.run("INSERT INTO reset_tokens(token,user_id,created) VALUES(?,?,?)",
                       digest(token), u["id"], h.now())
-                base = app.config["BASE_URL"] or request.url_root.rstrip("/")  # host names are checked
+                base = app.config["BASE_URL"] or request.url_root.rstrip("/")
                 outbox.later(outbox.send_mail, u["email"], "Reset your DOrCare password",
                              "Someone asked to reset the password of your account.\n\n"
                              f"Open this link within 30 minutes:\n{base}{url_for('reset_password', token=token)}\n\n"
@@ -70,7 +68,7 @@ def register(app, h, outbox):
                 flash(weak)
             elif new != request.form.get("again", ""):
                 flash("The two passwords are not the same.")
-            elif h.run("DELETE FROM reset_tokens WHERE token=?", digest(token)).rowcount == 1:  # once only
+            elif h.run("DELETE FROM reset_tokens WHERE token=?", digest(token)).rowcount == 1:
                 h.run("UPDATE users SET password=? WHERE id=?", generate_password_hash(new), u["id"])
                 h.end_sessions(u["id"])
                 h.unlock(u["email"])

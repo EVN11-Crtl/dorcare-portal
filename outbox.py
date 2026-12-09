@@ -17,7 +17,9 @@ import requests
 import mailhtml
 
 SMS_URL = "https://api.semaphore.co/api/v4/messages"
-MAIL = ("PORTAL_SMTP_HOST", "PORTAL_SMTP_PORT", "PORTAL_SMTP_USER", "PORTAL_SMTP_PASSWORD", "PORTAL_MAIL_FROM")
+MAIL = ("PORTAL_SMTP_HOST", "PORTAL_SMTP_PORT", "PORTAL_SMTP_USER", "PORTAL_SMTP_PASSWORD", "PORTAL_MAIL_FROM",
+        "PORTAL_BREVO_KEY")
+BREVO_URL = "https://api.brevo.com/v3/smtp/email"  # sends over HTTPS, for hosts that block the mail ports
 SMS = ("PORTAL_SMS_KEY", "PORTAL_SMS_SENDER")
 log = logging.getLogger("portal.outbox")
 
@@ -55,13 +57,27 @@ class Outbox:
 
     def mail_ready(self):
         s = self.settings("mail.env", MAIL)
+        if s.get("PORTAL_BREVO_KEY") and s.get("PORTAL_MAIL_FROM"):
+            return True
         return all(s.get(n) for n in ("PORTAL_SMTP_HOST", "PORTAL_SMTP_USER", "PORTAL_SMTP_PASSWORD"))
+
+    def send_by_api(self, s, to, subject, body):
+        """Brevo's web API: free hosts such as Render block the ordinary mail ports, but allow HTTPS."""
+        base = (os.environ.get("PORTAL_BASE_URL") or os.environ.get("RENDER_EXTERNAL_URL", "")).rstrip("/")
+        sender = s["PORTAL_MAIL_FROM"]
+        answer = requests.post(BREVO_URL, timeout=20, headers={"api-key": s["PORTAL_BREVO_KEY"]},
+                               json={"sender": {"name": "DOrCare", "email": sender}, "to": [{"email": to}],
+                                     "subject": subject, "textContent": body,
+                                     "htmlContent": mailhtml.render(subject, body, src=f"{base}/static/logo.png")})
+        answer.raise_for_status()
 
     def sms_ready(self):
         return bool(self.settings("sms.env", SMS).get("PORTAL_SMS_KEY"))
 
     def send_mail(self, to, subject, body):
         s = self.settings("mail.env", MAIL)
+        if s.get("PORTAL_BREVO_KEY") and s.get("PORTAL_MAIL_FROM"):
+            return self.send_by_api(s, to, subject, body)
         message = EmailMessage()
         message["From"] = s.get("PORTAL_MAIL_FROM") or s["PORTAL_SMTP_USER"]
         message["To"] = to

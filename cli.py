@@ -1,4 +1,3 @@
-"""Command-line tools: flask --app app <command>."""
 import os
 
 import click
@@ -25,14 +24,12 @@ def register(app, h):
     @click.option("--key", prompt="Paste the Cohere API key (it stays hidden)", hide_input=True)
     @click.option("--model", default=ai_reader.COHERE_MODEL, show_default=True)
     def set_backup_key(key, model):
-        """Cohere becomes the backup, used when the main service fails."""
         ai_reader.save_env(os.path.join(data_dir, "ai.env"), {"COHERE_API_KEY": key, "COHERE_MODEL": model})
         click.echo(ai_reader.status(fresh=True)["message"])
 
     @app.cli.command("backup")
     @click.option("--to", "folder", default=None, help="Folder for the backup file (default: backups next to the data).")
     def backup(folder):
-        """Saves one dated zip with the database and every uploaded file. The portal also does this by itself every day."""
         cloud = bool(database.saved_url(data_dir) or os.environ.get("DATABASE_URL"))
         if cloud:
             click.echo("The cloud database is backed up from the Supabase dashboard (Database > Backups). Saving the uploaded files only.")
@@ -42,7 +39,6 @@ def register(app, h):
     @app.cli.command("clean-uploads")
     @click.option("--dry-run", is_flag=True, help="Only count what would be removed.")
     def clean_uploads(dry_run):
-        """Removes uploaded files that no record uses and that are more than a week old."""
         count, size = maintenance.clean_uploads(data_dir, store.connect, dry_run)
         click.echo(f"{'Would remove' if dry_run else 'Removed'} {count} file(s), {maintenance.size_text(size)}.")
 
@@ -51,7 +47,6 @@ def register(app, h):
     @click.option("--out", default="ai-benchmark.csv", show_default=True, help="Where to save the results (CSV).")
     @click.option("--pause", default=2.0, show_default=True, help="Seconds to wait between photos (AI services limit requests).")
     def run_benchmark(folder, out, pause):
-        """Reads every photo in FOLDER with the AI and compares it with the text file of the same name."""
         if not benchmark.pairs(folder):
             raise click.ClickException("Put photos (rx01.png) and the doctor's text (rx01.txt) in the folder first.")
         ai_reader.ready()

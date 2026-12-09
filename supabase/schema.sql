@@ -1,7 +1,3 @@
--- DOrSU Health and Wellness tables for Supabase (PostgreSQL). Safe to run again: it only adds what is missing.
--- Everything lives in the "portal" schema, which Supabase's public web API does not serve. Row level
--- security is on with no policies, so the website's own database connection is the only way in.
--- Dates are stored as "YYYY-MM-DD HH:MM:SS" text, the same as in the local database file.
 CREATE SCHEMA IF NOT EXISTS portal;
 
 CREATE TABLE IF NOT EXISTS portal.users(
@@ -14,7 +10,6 @@ CREATE TABLE IF NOT EXISTS portal.users(
   totp_on integer DEFAULT 0, totp_last integer DEFAULT 0, recovery text DEFAULT '',
   email_alerts integer DEFAULT 0, sms_alerts integer DEFAULT 0, verified integer DEFAULT 0,
   erased_at text DEFAULT '', email_ok integer DEFAULT 1);
--- a table made by an earlier version gets the newer columns
 ALTER TABLE portal.users ADD COLUMN IF NOT EXISTS totp_nonce text DEFAULT '';
 ALTER TABLE portal.users ADD COLUMN IF NOT EXISTS totp_on integer DEFAULT 0;
 ALTER TABLE portal.users ADD COLUMN IF NOT EXISTS totp_last integer DEFAULT 0;
@@ -165,7 +160,6 @@ CREATE INDEX IF NOT EXISTS dispenses_medicine ON portal.dispenses(medicine_id, i
 CREATE INDEX IF NOT EXISTS stock_log_medicine ON portal.stock_log(medicine_id, id);
 CREATE INDEX IF NOT EXISTS announcements_list ON portal.announcements(audience, id);
 CREATE UNIQUE INDEX IF NOT EXISTS medicines_name ON portal.medicines((lower(name)));
--- every foreign key has an index, so deleting a user or looking up who did something stays fast
 CREATE INDEX IF NOT EXISTS reset_tokens_for ON portal.reset_tokens(user_id);
 CREATE INDEX IF NOT EXISTS certs_reviewer ON portal.certs(reviewer_id);
 CREATE INDEX IF NOT EXISTS labs_reviewer ON portal.labs(reviewer_id);
@@ -177,13 +171,9 @@ CREATE INDEX IF NOT EXISTS visits_updater ON portal.visits(updated_by);
 CREATE INDEX IF NOT EXISTS dispenses_by ON portal.dispenses(by_id);
 CREATE INDEX IF NOT EXISTS stock_log_by ON portal.stock_log(by_id);
 CREATE INDEX IF NOT EXISTS announcements_author ON portal.announcements(author_id);
-
--- days since 1970, so that the same turnaround report works on both databases
 CREATE OR REPLACE FUNCTION portal.julianday(value text) RETURNS double precision
   LANGUAGE sql STABLE SET search_path = ''
   AS $$ SELECT extract(epoch FROM value::timestamp)::double precision / 86400 $$;
-
--- lock the doors: nothing here is for Supabase's public (anon) or signed-in (authenticated) API roles
 ALTER TABLE portal.users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE portal.labs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE portal.prescriptions ENABLE ROW LEVEL SECURITY;
