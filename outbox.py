@@ -1,8 +1,3 @@
-"""Email and text messages. Both stay off until the clinic sets them up.
-
-Messages never contain names, ID numbers or health information: they only ask the person to sign in
-(or, for a password reset, carry the one-time link).
-"""
 import logging
 import os
 import re
@@ -19,13 +14,16 @@ import mailhtml
 SMS_URL = "https://api.semaphore.co/api/v4/messages"
 MAIL = ("PORTAL_SMTP_HOST", "PORTAL_SMTP_PORT", "PORTAL_SMTP_USER", "PORTAL_SMTP_PASSWORD", "PORTAL_MAIL_FROM",
         "PORTAL_BREVO_KEY")
-BREVO_URL = "https://api.brevo.com/v3/smtp/email"  # sends over HTTPS, for hosts that block the mail ports
+BREVO_URL = "https://api.brevo.com/v3/smtp/email"
 SMS = ("PORTAL_SMS_KEY", "PORTAL_SMS_SENDER")
 log = logging.getLogger("portal.outbox")
 
 
+class MailError(Exception):
+    pass
+
+
 def mobile(number):
-    """A Philippine mobile number as 09XXXXXXXXX, or ""."""
     digits = re.sub(r"[\s()-]", "", number or "")
     found = re.fullmatch(r"(?:\+?63|0)(9\d{9})", digits)
     return "0" + found.group(1) if found else ""
@@ -37,7 +35,6 @@ class Outbox:
         self.pool = None if testing else ThreadPoolExecutor(max_workers=2)
 
     def settings(self, filename, names):
-        """From the file written by the setup command; environment variables win."""
         found = {}
         try:
             with open(os.path.join(self.data_dir, filename), encoding="utf-8-sig") as f:
@@ -46,7 +43,7 @@ class Outbox:
                     found[name.strip()] = value.strip()
         except FileNotFoundError:
             pass
-        if not self.testing:  # a test must never send through this computer's real accounts
+        if not self.testing:
             found.update({n: os.environ[n] for n in names if os.environ.get(n)})
         return found
 
@@ -62,14 +59,18 @@ class Outbox:
         return all(s.get(n) for n in ("PORTAL_SMTP_HOST", "PORTAL_SMTP_USER", "PORTAL_SMTP_PASSWORD"))
 
     def send_by_api(self, s, to, subject, body):
-        """Brevo's web API: free hosts such as Render block the ordinary mail ports, but allow HTTPS."""
         base = (os.environ.get("PORTAL_BASE_URL") or os.environ.get("RENDER_EXTERNAL_URL", "")).rstrip("/")
         sender = s["PORTAL_MAIL_FROM"]
         answer = requests.post(BREVO_URL, timeout=20, headers={"api-key": s["PORTAL_BREVO_KEY"]},
                                json={"sender": {"name": "DOrCare", "email": sender}, "to": [{"email": to}],
                                      "subject": subject, "textContent": body,
                                      "htmlContent": mailhtml.render(subject, body, src=f"{base}/static/logo.png")})
-        answer.raise_for_status()
+        if not answer.ok:
+            try:
+                reason = str(answer.json().get("message", ""))[:200]
+            except ValueError:
+                reason = ""
+            raise MailError(f"Brevo answered {answer.status_code}: {reason}")
 
     def sms_ready(self):
         return bool(self.settings("sms.env", SMS).get("PORTAL_SMS_KEY"))
@@ -83,7 +84,7 @@ class Outbox:
         message["To"] = to
         message["Subject"] = subject
         message.set_content(body)
-        message.add_alternative(mailhtml.render(subject, body), subtype="html")  # the same words, nicely laid out
+        message.add_alternative(mailhtml.render(subject, body), subtype="html")
         message.get_payload()[1].add_related(mailhtml.logo_png(), "image", "png", cid="<logo>")
         host = s["PORTAL_SMTP_HOST"]
         try:
@@ -97,7 +98,7 @@ class Outbox:
             server = smtplib.SMTP(host, port, timeout=20)
         with server:
             if port != 465:
-                server.starttls(context=context)  # never send the password unencrypted
+                server.starttls(context=context)
             server.login(s["PORTAL_SMTP_USER"], s["PORTAL_SMTP_PASSWORD"])
             server.send_message(message)
 
@@ -113,12 +114,11 @@ class Outbox:
             raise RuntimeError("The SMS service did not accept the message.")
 
     def later(self, send, *args):
-        """Send without making the page wait; a failure is only logged."""
         def work():
             try:
                 send(*args)
-            except Exception as e:  # never let a mail problem break the website
-                log.warning("Message not sent: %s", type(e).__name__)
+            except Exception as e:
+                log.warning("Message not sent: %s %s", type(e).__name__, e if isinstance(e, MailError) else "")
         if self.pool:
             self.pool.submit(work)
         else:
@@ -129,7 +129,6 @@ def register(app, h, outbox):
     portal = "DOrCare"
 
     def alert(ids):
-        """Tell people who asked for it that something is waiting. No details are included."""
         email_on, sms_on = outbox.mail_ready(), outbox.sms_ready()
         if not (email_on or sms_on):
             return
@@ -144,7 +143,7 @@ def register(app, h, outbox):
                              text + "\n\nYou can turn these emails off under Account.\n")
             number = mobile(u["phone"])
             if (sms_on and u["sms_alerts"] and number and not h.limits.full(("sms day", uid), 5, 86400)
-                    and h.limits.allow(("sms alert", uid), 1, 3600)):  # texts cost money
+                    and h.limits.allow(("sms alert", uid), 1, 3600)):
                 h.limits.allow(("sms day", uid), 5, 86400)
                 outbox.later(outbox.send_sms, number, text)
 
@@ -157,7 +156,7 @@ def register(app, h, outbox):
     @click.option("--password", prompt="App password (it stays hidden)", hide_input=True)
     def set_email(host, port, user, password):
         if host == "smtp.gmail.com":
-            password = password.replace(" ", "")  # Google shows it in four groups
+            password = password.replace(" ", "")
         outbox.save("mail.env", {"PORTAL_SMTP_HOST": host, "PORTAL_SMTP_PORT": port, "PORTAL_SMTP_USER": user,
                                  "PORTAL_SMTP_PASSWORD": password, "PORTAL_MAIL_FROM": user})
         click.echo("Saved. Now run:  flask --app app test-email --to your-own-address")
@@ -189,5 +188,5 @@ def register(app, h, outbox):
         try:
             outbox.send_sms(number, f"{portal}: text messages are working.")
         except Exception as e:
-            raise click.ClickException(f"Not sent: {type(e).__name__}")  # the details could include the key
+            raise click.ClickException(f"Not sent: {type(e).__name__}")
         click.echo("Accepted by Semaphore. Check the phone.")
