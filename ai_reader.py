@@ -261,18 +261,18 @@ def _chat(cfg, prompt, image, as_json):
     return [t.strip() for t in (content, text, message.get("reasoning") or "") if t.strip()]
 
 
-def converse(system, turns):
+def converse(system, turns, temperature=0.1):
     cfg = ready()
     try:
-        return _converse(cfg, system, turns)
+        return _converse(cfg, system, turns, temperature)
     except AIError:
         if not cfg.get("backup"):
             raise
-        return _converse(cfg["backup"], system, turns)
+        return _converse(cfg["backup"], system, turns, temperature)
 
 
-def _converse(cfg, system, turns):
-    body = {"model": cfg["model"], "temperature": 0.1, "max_tokens": 600,
+def _converse(cfg, system, turns, temperature=0.1):
+    body = {"model": cfg["model"], "temperature": temperature, "max_tokens": 600,
             "messages": [{"role": "system", "content": system}, *turns]}
     if cfg["host"] == "api.groq.com" and cfg["model"].startswith("qwen/"):
         body["reasoning_effort"] = "none"
