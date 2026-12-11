@@ -5,7 +5,7 @@
 <table class="records"><tr><th>Health Chat</th><th>Person</th><th>Requested</th><th>Status</th><th></th></tr>
 {% set seen = marks() %}{% for r in rows %}{% set mark = seen.get(('chat', r.id)) %}<tr{% if mark %} class="unopened"{% endif %}>
 <td data-label="Item"><div>{{ unopened(mark) }}<b>Health Chat #{{ r.id }}</b></div></td>
-<td data-label="Person"><a href="{{ url_for('person', uid=r.user_id) }}">{{ r.patient }}</a><br><span class="muted">{{ r.id_number }}</span></td>
+<td data-label="Person"><a href="{{ url_for('person', uid=r.user_id) }}">{{ r.patient }}</a><br><span class="muted">{{ r.member_no }}</span></td>
 <td data-label="Requested">{{ r.requested_at|when }}</td>
 <td data-label="Status">{% if r.status == 'requested' %}<span class="tag pending">waiting</span>{% elif r.status == 'doctor' %}<span class="tag completed">in conversation</span><br><span class="muted">{{ r.doctor }}</span>{% else %}<span class="tag private">ended</span>{% endif %}</td>
 <td data-label="Action"><a class="button small" href="{{ url_for('chat_view', rid=r.id) }}">Open</a></td></tr>

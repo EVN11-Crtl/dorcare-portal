@@ -16,7 +16,6 @@ from app import create_app
 os.environ.pop("PORTAL_DATABASE_URL", None)
 
 PW = "test-password-123"
-COURSE = "Bachelor of Science in Information Technology"
 
 
 def png(lines=("x",)):
@@ -40,9 +39,9 @@ class PortalBase(unittest.TestCase):
         self.assertEqual(r.exit_code, 0, r.output)
         self.admin = self.login("admin@t.test")
         for role, mail in (("doctor", "doc@t.test"), ("nurse", "nurse@t.test"),
-                           ("student", "a@t.test"), ("student", "b@t.test")):
+                           ("senior", "a@t.test"), ("senior", "b@t.test")):
             self.post(self.admin, "/admin", action="create", role=role, email=mail, name=mail.split("@")[0],
-                      id_number=mail.split("@")[0], password=PW, license="TEST-0000", course=COURSE)
+                      member_no=mail.split("@")[0], password=PW, license="TEST-0000")
         self.doc, self.nurse, self.a, self.b = (self.login(m) for m in
                                                 ("doc@t.test", "nurse@t.test", "a@t.test", "b@t.test"))
 
@@ -103,7 +102,7 @@ class PortalTest(PortalBase):
 
     def test_public_cannot_register_as_doctor(self):
         c = self.app.test_client()
-        self.post(c, "/register", role="doctor", email="evil@t.test", name="E", id_number="9",
+        self.post(c, "/register", role="doctor", email="evil@t.test", name="E", member_no="9",
                   password=PW, consent="1")
         self.assertNotIn(b"evil@t.test", self.admin.get("/admin").data)
 
@@ -295,15 +294,15 @@ class AdminTest(PortalBase):
         self.assertIn(b"Failed sign-in", self.admin.get("/admin/activity?format=csv").data)
 
     def test_admin_edits_user_and_resets_password(self):
-        self.post(self.admin, "/admin/users/4", action="save", name="Renamed", id_number="Z-1",
+        self.post(self.admin, "/admin/users/4", action="save", name="Renamed", member_no="Z-1",
                   email="a@t.test", role="admin")
         self.assertNotIn(b"Renamed", self.admin.get("/admin").data)
-        self.post(self.admin, "/admin/users/4", action="save", name="Renamed", id_number="Z-1",
-                  email="a@t.test", role="staff")
+        self.post(self.admin, "/admin/users/4", action="save", name="Renamed", member_no="Z-1",
+                  email="a@t.test", role="caregiver")
         self.post(self.admin, "/admin/users/4", action="password", password="reset-password-9")
         c = self.app.test_client()
         self.assertEqual(self.post(c, "/login", email="a@t.test", password="reset-password-9").status_code, 302)
-        self.assertIn(b"Renamed", self.admin.get("/admin?q=Z-1").data)
+        self.assertIn(b"Renamed", self.admin.get("/admin?q=EC-0000").data)
         self.assertEqual(self.admin.get("/admin/users/1").status_code, 404)
 
 
@@ -1011,7 +1010,7 @@ class DeskTest(PortalBase):
     def test_profile_edit_visible_at_desk(self):
         uid, _ = self.user("a@t.test")
         self.post(self.a, "/account", action="profile", name="New Name", email="a@t.test",
-                  phone="0900", allergies="Penicillin", id_number="HACK", role="doctor")
+                  phone="0900", allergies="Penicillin", member_no="HACK", role="doctor")
         self.assertIn(b"Penicillin", self.nurse.get(f"/people/{uid}").data)
         page = self.admin.get(f"/people/{uid}").data
         self.assertIn(b"New Name", page)
@@ -1024,7 +1023,7 @@ class DeskTest(PortalBase):
         old = tempfile.TemporaryDirectory()
         con = sqlite3.connect(os.path.join(old.name, "portal.db"))
         con.executescript(app_module.SCHEMA)
-        con.execute("INSERT INTO users(email,password,name,id_number,role) VALUES('o@t','x','Old','7','student')")
+        con.execute("INSERT INTO users(email,password,name,member_no,role) VALUES('o@t','x','Old','7','senior')")
         con.commit(); con.close()
         create_app({"DATA_DIR": old.name, "TESTING": True})
         create_app({"DATA_DIR": old.name, "TESTING": True})
@@ -1125,11 +1124,10 @@ class RecognitionTest(unittest.TestCase):
         self.assertEqual(recognition.cer_wer("abc def", "abc dxf")[1], 0.5)
 
 
-class CourseTest(PortalBase):
+class MemberTest(PortalBase):
     def register(self, **extra):
         c = self.app.test_client()
-        data = dict(role="student", email="new@t.test", name="New Student", id_number="2026-1",
-                    password="mango river lantern 42", consent="1")
+        data = dict(role="senior", email="new@t.test", name="New Member", password="mango river lantern 42", consent="1")
         data.update(extra)
         self.post(c, "/register", **data)
         return self.row("SELECT * FROM users WHERE email='new@t.test'")
@@ -1141,54 +1139,52 @@ class CourseTest(PortalBase):
         con.close()
         return found
 
-    def test_students_must_choose_a_listed_course(self):
-        self.assertIsNone(self.register())
-        self.assertIsNone(self.register(course="Bachelor of Wizardry"))
-        self.assertEqual(self.register(course=COURSE)["course"], COURSE)
+    def test_members_get_a_number_and_only_two_public_roles(self):
+        row = self.register()
+        self.assertEqual(row["member_no"], f"EC-{row['id']:05d}")
+        self.assertEqual(row["role"], "senior")
+        self.assertEqual(self.register(role="caregiver", email="new@t.test")["role"], "senior")
+        self.assertIsNone(self.row("SELECT * FROM users WHERE email='x@t.test'"))
+        c = self.app.test_client()
+        self.post(c, "/register", role="student", email="x@t.test", name="X Y", password="mango river lantern 42", consent="1")
+        self.assertIsNone(self.row("SELECT * FROM users WHERE email='x@t.test'"))
+        self.post(c, "/register", role="caregiver", email="y@t.test", name="Y Z", password="mango river lantern 42", consent="1")
+        self.assertEqual(self.row("SELECT role FROM users WHERE email='y@t.test'")["role"], "caregiver")
 
-    def test_other_roles_have_no_course(self):
-        self.assertEqual(self.register(role="instructor", course=COURSE)["course"], "")
-
-    def test_course_shows_where_the_clinic_needs_it(self):
+    def test_nothing_about_schools_is_left_on_screen(self):
         uid = self.row("SELECT id FROM users WHERE email='a@t.test'")["id"]
         self.post(self.nurse, f"/people/{uid}", action="in", purpose="Consultation")
-        self.post(self.a, "/certificates", purpose="OJT")
-        for who, path in ((self.a, "/"), (self.a, "/account"), (self.nurse, f"/people/{uid}"),
-                          (self.nurse, "/attendance"), (self.nurse, "/attendance?format=csv"),
-                          (self.admin, "/admin"), (self.doc, "/certificates/1"),
-                          (self.doc, "/admin/submissions/certificate"),
-                          (self.doc, "/admin/submissions/certificate?format=csv")):
-            self.assertIn(COURSE.encode(), who.get(path).data, path)
-        self.assertIn(b"a@t.test", self.admin.get("/admin?q=information+technology").data.replace(b"<wbr>", b""))
+        self.post(self.a, "/certificates", purpose="Trip")
+        banned = (b"course", b"student", b"instructor", b"university", b"dor" + b"su", b"dor" + b"care", b"school")
+        paths = ((self.app.test_client(), "/"), (self.app.test_client(), "/register"), (self.app.test_client(), "/login"),
+                 (self.a, "/"), (self.a, "/account"), (self.a, "/privacy"), (self.nurse, f"/people/{uid}"),
+                 (self.nurse, "/attendance"), (self.admin, "/admin"), (self.admin, "/"), (self.admin, f"/admin/users/{uid}"),
+                 (self.doc, "/certificates/1"), (self.admin, "/statistics"))
+        for who, path in paths:
+            page = who.get(path).data.lower()
+            for word in banned:
+                self.assertNotIn(word, page, (path, word))
+
+    def test_the_brand_is_kalinga(self):
+        page = self.app.test_client().get("/").get_data(as_text=True)
+        for text in ("Kalinga Elderly Care", "Linked by Care", "Kalinga"):
+            self.assertIn(text, page)
+        self.assertIn("Kalinga", self.a.get("/manifest.webmanifest").get_data(as_text=True))
         self.assertEqual(self.a.get("/id/card.png").status_code, 200)
+
+    def test_certificates_carry_no_course(self):
+        self.post(self.a, "/certificates", purpose="Trip")
         self.post(self.doc, "/certificates/1", action="approve", remarks="Fit", valid_until="2999-01-01")
         data = json.loads(self.row("SELECT data FROM certs")["data"])
-        self.assertEqual(data["course"], COURSE)
-        self.assertIn("Course: " + COURSE, [line for block in __import__("certificates").body(data) for line in block])
+        self.assertNotIn("course", data)
         self.assertEqual(self.a.get("/certificates/1/pdf").status_code, 200)
 
-    def test_student_can_change_course_and_blank_keeps_it(self):
-        other = "Bachelor of Science in Nursing"
-        self.post(self.a, "/account", action="profile", name="a", email="a@t.test", course=other)
-        self.post(self.a, "/account", action="profile", name="a", email="a@t.test", course="")
-        self.assertEqual(self.row("SELECT course FROM users WHERE email='a@t.test'")["course"], other)
-
-    def test_admin_edit_sets_and_clears_course(self):
+    def test_admin_edit_changes_role_but_not_the_number(self):
         uid = self.row("SELECT id FROM users WHERE email='a@t.test'")["id"]
-        fields = dict(action="save", name="a", email="a@t.test", id_number="a")
-        self.post(self.admin, f"/admin/users/{uid}", role="student", course="Bachelor of Science in Biology", **fields)
-        self.assertEqual(self.row(f"SELECT course FROM users WHERE id={uid}")["course"],
-                         "Bachelor of Science in Biology")
-        self.post(self.admin, f"/admin/users/{uid}", role="staff", course=COURSE, **fields)
-        self.assertEqual(self.row(f"SELECT course FROM users WHERE id={uid}")["course"], "")
-
-    def test_student_from_an_earlier_version_is_asked_to_add_it(self):
-        con = sqlite3.connect(os.path.join(self.tmp.name, "portal.db"))
-        with con:
-            con.execute("UPDATE users SET course='' WHERE email='a@t.test'")
-        con.close()
-        self.assertIn(b"Add your course", self.a.get("/").data)
-        self.assertNotIn(b"Add your course", self.b.get("/").data)
+        before = self.row(f"SELECT member_no FROM users WHERE id={uid}")["member_no"]
+        self.post(self.admin, f"/admin/users/{uid}", action="save", name="a", email="a@t.test", role="caregiver", member_no="HACK")
+        row = self.row(f"SELECT role, member_no FROM users WHERE id={uid}")
+        self.assertEqual((row["role"], row["member_no"]), ("caregiver", before))
 
 
 if __name__ == "__main__":

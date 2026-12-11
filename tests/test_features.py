@@ -3,10 +3,9 @@ from unittest import mock
 
 from PIL import Image
 
-from test_portal import COURSE, PW, PortalBase, png
+from test_portal import PW, PortalBase, png
 import database
 import outbox
-import records
 import twofactor
 import virusscan
 
@@ -69,7 +68,7 @@ class TwoFactorTest(Base):
             self.assertIn("/two-factor", r.headers["Location"], mail)
             for path in ("/history", "/account", "/admin", "/scan"):
                 self.assertIn("/login", c.get(path).headers.get("Location", ""), path)
-            self.assertIn("without the queue", c.get("/").get_data(as_text=True))
+            self.assertIn("Linked by Care", c.get("/").get_data(as_text=True))
         self.assertEqual(self.db("SELECT COUNT(*) FROM logs WHERE action='Signed in' AND created>'9'")[0][0], 0)
 
     def test_patients_are_not_asked(self):
@@ -290,83 +289,6 @@ class MailTest(Base):
             server.login.assert_not_called()
 
 
-class RecordsTest(Base):
-    CSV = "id_number,last_name,role,birthdate\n2026-100,Dela Cruz,student,2005-03-31\n2026-200,Peña,,\na,Santos,,\n"
-
-    def load(self, text=None):
-        return self.post(self.admin, "/admin/records", action="import",
-                         file=(io.BytesIO((text or self.CSV).encode()), "list.csv"))
-
-    def join(self, idno, name, birthdate="2005-03-31", email="n@t.test", role="student"):
-        c = self.app.test_client()
-        self.post(c, "/register", name=name, id_number=idno, email=email, role=role, course=COURSE,
-                  password=NEW, consent="1", birthdate=birthdate)
-        return bool(self.db("SELECT 1 FROM users WHERE email=?", email))
-
-    def test_only_matching_people_can_register(self):
-        self.load()
-        self.assertIn(b"Birth date", self.app.test_client().get("/register").data)
-        self.assertFalse(self.join("2026-999", "Maria Dela Cruz"))
-        self.assertFalse(self.join("2026-100", "Maria Santos"))
-        self.assertFalse(self.join("2026-100", "Maria Dela Cruz", birthdate="2005-04-01"))
-        self.assertFalse(self.join("2026-100", "Maria Dela Cruz", birthdate=""))
-        self.assertFalse(self.join("2026-100", "Maria Dela Cruz", role="instructor"))
-        self.assertTrue(self.join("2026-100", "Maria Dela Cruz"))
-        self.assertEqual(self.db("SELECT verified, birthdate FROM users WHERE email='n@t.test'")[0], (1, "2005-03-31"))
-        self.assertTrue(self.join("2026-200", "Juan Pena Jr.", email="p@t.test"))
-
-    def test_guessing_is_limited(self):
-        self.load()
-        for _ in range(10):
-            self.join("2026-100", "Wrong Person")
-        self.assertFalse(self.join("2026-100", "Maria Dela Cruz"))
-
-    def test_without_a_list_registration_is_as_before(self):
-        self.assertTrue(self.join("anything", "Any Name"))
-        self.assertNotIn(b"Birth date", self.app.test_client().get("/register").data)
-
-    def test_verified_name_is_locked_and_existing_accounts_are_marked(self):
-        self.load()
-        self.assertEqual(self.db("SELECT verified FROM users WHERE email='a@t.test'")[0][0], 0)
-        self.assertTrue(self.join("2026-100", "Maria Dela Cruz"))
-        c = self.app.test_client()
-        self.post(c, "/login", email="n@t.test", password=NEW)
-        self.post(c, "/account", action="profile", name="Dr. Someone Else", email="n@t.test")
-        self.assertEqual(self.db("SELECT name FROM users WHERE email='n@t.test'")[0][0], "Maria Dela Cruz")
-        page = self.admin.get("/admin/records").get_data(as_text=True)
-        self.assertIn("3 records loaded", page)
-        self.assertIn("ID not matched", self.admin.get(f"/admin/users/{self.uid('b@t.test')}").get_data(as_text=True))
-        self.post(self.admin, "/admin/records", action="clear")
-        self.assertEqual(self.db("SELECT COUNT(*) FROM school_records")[0][0], 3)
-        self.post(self.admin, "/admin/records", action="clear", sure="1")
-        self.assertEqual(self.db("SELECT COUNT(*) FROM school_records")[0][0], 0)
-        self.assertEqual(self.db("SELECT verified FROM users WHERE email='n@t.test'")[0][0], 0)
-
-    def test_bad_files_keep_the_old_list(self):
-        self.load()
-        for bad in ("name\nx\n", "id_number,last_name\n", "id_number,last_name\n1,\n",
-                    "id_number,last_name\n1,A\n1,B\n", "id_number,last_name,birthdate\n1,A,31/03/2005\n",
-                    "id_number,last_name,role\n1,A,doctor\n"):
-            self.load(bad)
-            self.assertEqual(self.db("SELECT COUNT(*) FROM school_records")[0][0], 3, bad)
-
-    def test_a_large_list(self):
-        self.load("id_number,last_name\n" + "".join(f"{n},Name{n}\n" for n in range(1700)))
-        self.assertEqual(self.db("SELECT COUNT(*) FROM school_records")[0][0], 1700)
-
-    def test_only_the_admin(self):
-        for who in (self.a, self.doc, self.nurse):
-            self.assertEqual(who.get("/admin/records").status_code, 403)
-            self.assertEqual(self.post(who, "/admin/records", action="clear", sure="1").status_code, 403)
-
-    def test_name_matching(self):
-        record = {"last_name": "Dela Cruz", "role": "", "birthdate": ""}
-        for name in ("Maria Dela Cruz", "maria  DELA-CRUZ", "Dela Cruz, Maria", "Jose Dela Cruz III"):
-            self.assertTrue(records.fits(record, name, "student"), name)
-        for name in ("Dela Cruz", "Cruz Maria", "Maria Cruz", "Maria Dela Cruz Santos", ""):
-            self.assertFalse(records.fits(record, name, "student"), name)
-
-
 def pdf(extra=b""):
     return b"%PDF-1.7\n1 0 obj << /Type /Catalog " + extra + b" >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF"
 
@@ -454,8 +376,8 @@ class PhoneAppTest(Base):
 
 class ManyRowsTest(unittest.TestCase):
     def test_several_rows_at_once_for_postgresql(self):
-        sql, new_id = database.translate("INSERT INTO school_records(a,b) VALUES (?,?),(?,?)")
-        self.assertEqual((sql, new_id), ("INSERT INTO school_records(a,b) VALUES (%s,%s),(%s,%s)", False))
+        sql, new_id = database.translate("INSERT INTO sessions(a,b) VALUES (?,?),(?,?)")
+        self.assertEqual((sql, new_id), ("INSERT INTO sessions(a,b) VALUES (%s,%s),(%s,%s)", False))
 
 
 if __name__ == "__main__":

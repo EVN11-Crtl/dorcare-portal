@@ -62,7 +62,7 @@ class Outbox:
         base = (os.environ.get("PORTAL_BASE_URL") or os.environ.get("RENDER_EXTERNAL_URL", "")).rstrip("/")
         sender = s["PORTAL_MAIL_FROM"]
         answer = requests.post(BREVO_URL, timeout=20, headers={"api-key": s["PORTAL_BREVO_KEY"]},
-                               json={"sender": {"name": "DOrCare", "email": sender}, "to": [{"email": to}],
+                               json={"sender": {"name": "Kalinga", "email": sender}, "to": [{"email": to}],
                                      "subject": subject, "textContent": body,
                                      "htmlContent": mailhtml.render(subject, body, src=f"{base}/static/logo.png")})
         if not answer.ok:
@@ -126,7 +126,7 @@ class Outbox:
 
 
 def register(app, h, outbox):
-    portal = "DOrCare"
+    portal = "Kalinga"
 
     def alert(ids):
         email_on, sms_on = outbox.mail_ready(), outbox.sms_ready()

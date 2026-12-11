@@ -67,7 +67,7 @@ def register(app, h):
     def create_admin(email, name, password):
         g.user = None
         try:
-            new_account({"email": email, "name": name, "id_number": "ADMIN", "password": password}, "admin")
+            new_account({"email": email, "name": name, "member_no": "ADMIN", "password": password}, "admin")
         except ValueError as e:
             raise click.ClickException(str(e))
         click.echo("Administrator created.")

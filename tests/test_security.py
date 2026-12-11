@@ -4,7 +4,7 @@ from unittest import mock
 from PIL import Image, PngImagePlugin
 from werkzeug.security import generate_password_hash
 
-from test_portal import COURSE, PW, PortalBase, png
+from test_portal import PW, PortalBase, png
 import app as app_module
 import security
 from app import create_app
@@ -26,7 +26,7 @@ class SecurityTest(PortalBase):
 
     def copy_of(self, c):
         thief = self.app.test_client()
-        thief.set_cookie("dorsu_session", c.get_cookie("dorsu_session").value)
+        thief.set_cookie("kalinga_session", c.get_cookie("kalinga_session").value)
         return thief
 
     def inside(self, c):
@@ -87,7 +87,7 @@ class SecurityTest(PortalBase):
 
     def test_forged_cookie_is_ignored(self):
         c = self.app.test_client()
-        c.set_cookie("dorsu_session", "eyJ1aWQiOjF9.forged.signature")
+        c.set_cookie("kalinga_session", "eyJ1aWQiOjF9.forged.signature")
         self.assertFalse(self.inside(c))
 
     def test_guessing_one_account_from_many_addresses_is_stopped(self):
@@ -196,11 +196,11 @@ class SecurityTest(PortalBase):
 
     def test_weak_passwords_are_refused_everywhere(self):
         weak = ("short1!", "123456789012", "aaaaaaaaaaaaaa", "Password1234!", "passwordpassword",
-                "maria-santos-2026", "2026-77881-xx!", "x" * 129)
+                "maria-santos-2026", "x" * 129)
         for n, pw in enumerate(weak):
             c = self.app.test_client()
-            self.post(c, "/register", role="student", email=f"maria{n}@t.test", name="Maria Santos",
-                      id_number="2026-77881", password=pw, consent="1", course=COURSE)
+            self.post(c, "/register", role="senior", email=f"maria{n}@t.test", name="Maria Santos",
+                      password=pw, consent="1")
             self.assertFalse(self.db("SELECT 1 FROM users WHERE email=?", f"maria{n}@t.test"), pw)
         self.post(self.a, "/account", action="password", current=PW, new="123456789012")
         uid = self.uid("b@t.test")
@@ -238,8 +238,8 @@ class SecurityTest(PortalBase):
         codes = []
         for n in range(32):
             c = self.app.test_client()
-            codes.append(self.post(c, "/register", role="student", email=f"n{n}@t.test", name="New",
-                                   id_number=f"N{n}", password=GOOD, consent="1", course=COURSE).status_code)
+            codes.append(self.post(c, "/register", role="senior", email=f"n{n}@t.test", name="New",
+                                   member_no=f"N{n}", password=GOOD, consent="1").status_code)
         self.assertEqual(codes[-1], 429)
         self.assertEqual(self.db("SELECT COUNT(*) FROM users WHERE email LIKE 'n%@t.test' AND name='New'")[0][0], 30)
 
@@ -315,7 +315,7 @@ class SecurityTest(PortalBase):
         for rule in self.app.url_map.iter_rules():
             if method in rule.methods and rule.endpoint != "static":
                 path = rule.rule
-                for part in ("<int:rid>", "<int:uid>", "<int:nid>", "<int:vid>", "<int:mid>", "<int:aid>"):
+                for part in ("<int:rid>", "<int:uid>", "<int:nid>", "<int:vid>", "<int:mid>", "<int:aid>", "<int:pid>", "<int:did>"):
                     path = path.replace(part, "1")
                 yield rule.endpoint, path.replace("<token>", "nothing").replace("<kind>", "prescription")
 
@@ -384,7 +384,7 @@ class SecurityTest(PortalBase):
         app = create_app({"DATA_DIR": self.tmp.name, "TESTING": True, "SESSION_COOKIE_SECURE": True})
         r = app.test_client().get("/login", base_url="https://localhost")
         self.assertIn("max-age", r.headers["Strict-Transport-Security"])
-        self.assertTrue(r.headers["Set-Cookie"].startswith("__Host-dorsu="))
+        self.assertTrue(r.headers["Set-Cookie"].startswith("__Host-kalinga="))
         self.assertIn("Secure", r.headers["Set-Cookie"])
 
     def test_unknown_host_names_are_refused(self):
@@ -393,10 +393,10 @@ class SecurityTest(PortalBase):
             self.assertEqual(c.get("/login", base_url=good).status_code, 200, good)
         for path in ("/login", "/", "/static/style.css", "/no-such-page"):
             self.assertEqual(c.get(path, base_url="http://evil.example").status_code, 400, path)
-        with mock.patch.dict(os.environ, {"PORTAL_HOSTS": "clinic.dorsu.test, 192.168.1.5",
-                                          "PORTAL_BASE_URL": "https://health.dorsu.test"}):
+        with mock.patch.dict(os.environ, {"PORTAL_HOSTS": "clinic.kalinga.test, 192.168.1.5",
+                                          "PORTAL_BASE_URL": "https://health.kalinga.test"}):
             app = create_app({"DATA_DIR": self.tmp.name, "TESTING": True})
-        for good in ("http://clinic.dorsu.test", "http://192.168.1.5:5000", "https://health.dorsu.test"):
+        for good in ("http://clinic.kalinga.test", "http://192.168.1.5:5000", "https://health.kalinga.test"):
             self.assertEqual(app.test_client().get("/login", base_url=good).status_code, 200, good)
 
 

@@ -6,7 +6,7 @@ from html import escape
 from PIL import Image, ImageDraw
 
 BASE = os.path.dirname(os.path.abspath(__file__))
-NAVY, BLUE, GOLD, INK, MUTED, PAGE = "#0a2260", "#0b3fa8", "#ffcc00", "#16213e", "#5b6785", "#eef1f8"
+NAVY, BLUE, GOLD, INK, MUTED, PAGE = "#1f6f78", "#1f6f78", "#e0a93b", "#16262b", "#58696e", "#eef4f4"
 FONT = "'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif"
 URL = re.compile(r"https?://[^\s<>\"]+")
 _logo = []
@@ -17,11 +17,10 @@ def logo_png():
         size = 132
         disc = Image.new("RGBA", (size * 3, size * 3), (0, 0, 0, 0))
         draw = ImageDraw.Draw(disc)
-        draw.ellipse((0, 0, size * 3 - 1, size * 3 - 1), fill=GOLD)
-        draw.ellipse((9, 9, size * 3 - 10, size * 3 - 10), fill="white")
+        draw.rounded_rectangle((0, 0, size * 3 - 1, size * 3 - 1), radius=size * 3 // 6, fill="white")
         with Image.open(os.path.join(BASE, "static", "logo.png")) as seal:
-            seal = seal.convert("RGBA").resize((size * 3 - 40, size * 3 - 40), Image.LANCZOS)
-            disc.alpha_composite(seal, (20, 20))
+            seal = seal.convert("RGBA").resize((size * 3 - 24, size * 3 - 24), Image.LANCZOS)
+            disc.alpha_composite(seal, (12, 12))
         out = io.BytesIO()
         disc.resize((size, size), Image.LANCZOS).save(out, "PNG", optimize=True)
         _logo.append(out.getvalue())
@@ -62,16 +61,16 @@ def render(subject, body, src="cid:logo"):
 <body style="margin:0;padding:0;background:{PAGE}">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0">{escape(paragraphs[0] if paragraphs else subject)}</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="{PAGE}"><tr><td align="center" style="padding:28px 12px">
-<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px;background:#ffffff;border-radius:18px;overflow:hidden;box-shadow:0 12px 40px rgba(10,34,96,.12)">
-<tr><td align="center" bgcolor="{NAVY}" style="padding:30px 24px 26px;background:{NAVY};background-image:linear-gradient(180deg,#0c2c77,{NAVY})">
-<img src="{src}" width="66" height="66" alt="DOrCare" style="display:block;border:0;border-radius:50%">
-<div style="margin-top:14px;font:700 19px/1.25 {FONT};color:#ffffff">DOrCare</div>
-<div style="margin-top:3px;font:400 13px/1.4 {FONT};color:#c9d4f3">DOrSU Health and Wellness</div></td></tr>
+<table role="presentation" width="560" cellpadding="0" cellspacing="0" style="width:100%;max-width:560px;background:#ffffff;border-radius:18px;overflow:hidden;box-shadow:0 12px 40px rgba(31,111,120,.12)">
+<tr><td align="center" bgcolor="{NAVY}" style="padding:30px 24px 26px;background:{NAVY};background-image:linear-gradient(180deg,#2a8a8c,{NAVY})">
+<img src="{src}" width="66" height="66" alt="Kalinga" style="display:block;border:0;border-radius:50%">
+<div style="margin-top:14px;font:700 19px/1.25 {FONT};color:#ffffff">Kalinga</div>
+<div style="margin-top:3px;font:400 13px/1.4 {FONT};color:#cfe3e6">Kalinga · Linked by Care</div></td></tr>
 <tr><td height="4" bgcolor="{GOLD}" style="height:4px;line-height:4px;font-size:0">&nbsp;</td></tr>
 <tr><td style="padding:34px 36px 30px">
 <h1 style="margin:0 0 16px;font:700 22px/1.3 {FONT};color:{NAVY}">{escape(subject)}</h1>
 {rows}{fallback}</td></tr>
-<tr><td style="padding:0 36px"><div style="border-top:1px solid #e3e8f4"></div></td></tr>
+<tr><td style="padding:0 36px"><div style="border-top:1px solid #dfe9ea"></div></td></tr>
 <tr><td style="padding:20px 36px 28px;font:400 12.5px/1.6 {FONT};color:{MUTED}">
-Davao Oriental State University, Mati City<br>This is an automatic message. Your records are confidential (RA 10173).</td></tr>
+Kalinga · Linked by Care<br>This is an automatic message. Your records are confidential (RA 10173).</td></tr>
 </table></td></tr></table></body></html>"""

@@ -19,11 +19,9 @@ class SweepTest(test_portal.PortalBase):
         super().setUp()
         self._ask = ai_reader.ask
         ai_reader.ask = lambda path, prompt, required: REPLY
-        self.post(self.admin, "/admin", action="create", role="instructor", email="i@t.test", name="inst",
-                  id_number="i1", password=PW, course="")
-        self.post(self.admin, "/admin", action="create", role="staff", email="s@t.test", name="staff",
-                  id_number="s1", password=PW, course="")
-        self.inst, self.staff = self.login("i@t.test"), self.login("s@t.test")
+        self.post(self.admin, "/admin", action="create", role="caregiver", email="i@t.test", name="giver",
+                  member_no="i1", password=PW)
+        self.inst = self.login("i@t.test")
 
     def tearDown(self):
         ai_reader.ask = self._ask
@@ -41,9 +39,9 @@ class SweepTest(test_portal.PortalBase):
         self.post(self.a, "/chat/request")
         everyone = ("/ /history /account /notifications /notifications/count /privacy /id/qr.png /id/card.png "
                     "/id/card.pdf /manifest.webmanifest /sw.js /erx /labs /prescriptions /certificates /chat")
-        for who, name in ((self.a, "student"), (self.inst, "instructor"), (self.staff, "staff")):
+        for who, name in ((self.a, "senior"), (self.inst, "caregiver")):
             self.no_crash(who, name, everyone)
-        self.no_crash(self.a, "student", "/labs/1 /prescriptions/1 /prescriptions/1/state /certificates")
+        self.no_crash(self.a, "senior", "/labs/1 /prescriptions/1 /prescriptions/1/state /certificates")
         desk = ("/ /history /account /notifications /scan /attendance /signature /evaluation /doctor-requests "
                 "/admin/submissions /admin/submissions/lab /admin/submissions/prescription "
                 "/admin/submissions/certificate /erx /erx/new /labs/1 /prescriptions/1 /certificates/1 /chat/1 "
@@ -171,12 +169,11 @@ class SmoothUseTest(test_portal.PortalBase):
         c.get("/register")
         with c.session_transaction() as s:
             token = s.get("csrf", "")
-        r = c.post("/register", data={"csrf": token, "name": "Maria Santos", "id_number": "2026-123", "role": "staff",
+        r = c.post("/register", data={"csrf": token, "name": "Maria Santos", "member_no": "2026-123", "role": "caregiver",
                                       "email": "maria@t.test", "password": "short", "consent": "1"})
         page = r.get_data(as_text=True)
         self.assertIn('value="Maria Santos"', page)
         self.assertIn('value="maria@t.test"', page)
-        self.assertIn('value="2026-123"', page)
         self.assertNotIn("short", page.split("<form")[1].split('name="password"')[1][:200].replace("minlength", ""))
 
     def test_submitting_lands_on_the_new_record(self):

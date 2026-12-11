@@ -5,7 +5,7 @@
 <div class="page-head chat-head"><div>
   <h1>Health Chat{% if c and (not mine or not open) %} #{{ c.id }}{% endif %}
   {% if c and c.status == 'requested' %}<span class="tag pending">waiting for a doctor</span>{% elif c and c.status == 'doctor' %}<span class="tag completed">with the clinic</span>{% elif c and c.status == 'closed' %}<span class="tag private">ended</span>{% endif %}</h1>
-  {% if not mine %}<p class="muted"><a href="{{ url_for('person', uid=c.user_id) }}">{{ c.patient }}</a> · ID {{ c.id_number }}</p>{% endif %}
+  {% if not mine %}<p class="muted"><a href="{{ url_for('person', uid=c.user_id) }}">{{ c.patient }}</a> · Member No. {{ c.member_no }}</p>{% endif %}
 </div>
 {% if mine and user.role not in CLINIC and user.role != 'admin' %}
 <details class="more">

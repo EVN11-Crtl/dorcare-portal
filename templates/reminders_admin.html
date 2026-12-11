@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% from "_ui.html" import icon %}{% from "_reminder.html" import today_row with context %}{% block title %}Reminders{% endblock %}
+{% block body %}
+<div class="page-head"><div><h1>Medicine Reminders</h1><p class="muted">See who needs to take medicine, check in on them, and set reminders for them.</p></div>
+<div class="actions"><a class="button" href="{{ url_for('reminder_new') }}">{{ icon('alarm') }} Set a reminder for a person</a></div></div>
+<div class="tiles four remstats">
+  <div class="tile stat due"><b>{{ counts.due }}</b>To take now</div>
+  <div class="tile stat missed"><b>{{ counts.missed }}</b>Missed today</div>
+  <div class="tile stat taken"><b>{{ counts.taken }}</b>Taken today</div>
+  <div class="tile stat upcoming"><b>{{ counts.upcoming }}</b>Coming up today</div>
+</div>
+<form method="get" class="filters card"><label>Find a person or medicine<input type="search" name="q" value="{{ term }}" maxlength="60" placeholder="Name or medicine"></label><div class="actions"><button>Search</button>{% if term %}<a class="button secondary" href="{{ url_for('reminders_admin') }}">Clear</a>{% endif %}</div></form>
+<h2>Today</h2>
+{% if items %}<ul class="doselist card">{% for i in items %}{{ today_row(i, true, '/admin/reminders') }}{% endfor %}</ul>
+{% else %}<p class="card quiet">No medicine is due today{% if term %} for this search{% endif %}.</p>{% endif %}
+<h2>All reminders</h2>
+{% if rows %}<table class="records"><tr><th>Person</th><th>Medicine and schedule</th><th>Status</th><th></th></tr>
+{% for r in rows %}<tr><td data-label="Person"><a href="{{ url_for('person', uid=r.user_id) }}">{{ r.patient }}</a><span class="sub muted">{{ r.member_no }}</span></td>
+<td data-label="Medicine and schedule"><b>{{ r.medicine }}{% if r.dosage %} {{ r.dosage }}{% endif %}</b><span class="sub">{{ describe(r) }}</span></td>
+<td data-label="Status">{% if r.active %}<span class="tag good">On</span>{% else %}<span class="tag pending">Paused</span>{% endif %}</td>
+<td data-label="Action"><div class="actions"><a class="button secondary small" href="{{ url_for('reminder_edit', rid=r.id) }}">Edit</a>
+<form method="post" action="{{ url_for('reminder_change', rid=r.id, action='resume' if not r.active else 'pause') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="back" value="/admin/reminders"><button class="secondary small">{{ 'Turn on' if not r.active else 'Pause' }}</button></form>
+<form method="post" action="{{ url_for('reminder_change', rid=r.id, action='delete') }}" data-confirm="Delete this reminder and its history?"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="back" value="/admin/reminders"><button class="secondary small danger">Delete</button></form></div></td></tr>{% endfor %}</table>
+{% else %}<p class="card quiet">No reminders yet{% if term %} for this search{% endif %}.</p>{% endif %}
+{% endblock %}

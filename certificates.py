@@ -12,7 +12,7 @@ LOGO = str(Path(__file__).with_name("static") / "logo.png")
 
 
 def draw_logo(c, page_height):
-    c.drawImage(LOGO, 55, page_height - 96, 62, 62, mask="auto")
+    c.drawImage(LOGO, 52, page_height - 100, 68, 68, mask="auto")
 
 
 def qr_image(text):
@@ -38,9 +38,8 @@ def wrap(text, width):
 
 
 def body(data):
-    texts = [f"This is to certify that {data['patient']} (ID No. {data['id_number']}) "
-             "was evaluated by the University Health Services Unit.",
-             *(["Course: " + data["course"]] if data.get("course") else []),
+    texts = [f"This is to certify that {data['patient']} (Member No. {data['member_no']}) "
+             "was evaluated by the Kalinga health team.",
              "Purpose: " + data["purpose"],
              "Findings and remarks:\n" + (data["findings"] or "None recorded."),
              "Valid until: " + data["valid_until"]]
@@ -60,9 +59,9 @@ def build_pdf(data, signature_png, verify_url):
     c.setTitle("Medical Certificate " + data["number"])
     draw_logo(c, h)
     c.setFont("Helvetica-Bold", 13)
-    c.drawCentredString(w / 2, h - 70, "DAVAO ORIENTAL STATE UNIVERSITY")
+    c.drawCentredString(w / 2, h - 70, "KALINGA")
     c.setFont("Helvetica", 11)
-    c.drawCentredString(w / 2, h - 86, "Health Services Unit, Mati City, Davao Oriental")
+    c.drawCentredString(w / 2, h - 86, "Kalinga Health Team  ·  Linked by Care")
     c.line(60, h - 100, w - 60, h - 100)
     c.setFont("Helvetica-Bold", 18)
     c.drawCentredString(w / 2, h - 140, "MEDICAL CERTIFICATE")

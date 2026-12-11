@@ -1,15 +1,13 @@
-{% extends "base.html" %}{% from "_ui.html" import course_select %}{% block title %}Edit user{% endblock %}
+{% extends "base.html" %}{% block title %}Edit user{% endblock %}
 {% block body %}
 <h1>{{ u.name }}</h1>
 <p><a href="{{ url_for('person', uid=u.id) }}">View information, history and attendance</a></p>
-{% if records_loaded() and u.role in ['student', 'instructor', 'staff'] %}<p><span class="tag {{ 'verified' if u.verified else 'pending' }}">{{ 'ID matches university records' if u.verified else 'ID not matched with university records' }}</span></p>{% endif %}
+<p class="muted">Member No. {{ u.member_no }}</p>
 <div class="split">
 <form class="card" method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><h2>Account details</h2>
 <label>Full name <input name="name" value="{{ u.name }}" required></label>
-<label>ID number <input name="id_number" value="{{ u.id_number }}" required></label>
 <label>Email <input type="email" name="email" value="{{ u.email }}" required></label>
-<label>Role <select name="role" data-saved="1">{% for k in roles %}<option value="{{ k }}"{% if u.role == k %} selected{% endif %}>{{ k|title }}</option>{% endfor %}</select></label>
-<label data-student-only>Course (students) {{ course_select(COURSE_GROUPS, u.course) }}</label>
+<label>Role <select name="role" data-saved="1">{% for k in roles %}<option value="{{ k }}"{% if u.role == k %} selected{% endif %}>{{ role_name(k) }}</option>{% endfor %}</select></label>
 <label>License number (doctors) <input name="license" value="{{ u.license }}"></label>
 <button name="action" value="save">Save</button></form>
 <div>
@@ -21,8 +19,8 @@
 {% if not u.email_ok %}<p><span class="tag pending">Email not confirmed</span> They cannot use the portal until they open the link we emailed them.</p>
 <button name="action" value="confirmemail">Mark email as confirmed</button> {% endif %}
 <button class="secondary" name="action" value="toggle">{{ 'Disable account' if u.active else 'Enable account' }}</button></form>
-{% if u.role in ['student', 'instructor', 'staff'] %}<form class="card danger" method="post" data-loading="Erasing…" data-confirm="Erase this account and its personal data? This cannot be undone."><input type="hidden" name="csrf" value="{{ csrf_token() }}"><h2>Erase personal data</h2>
-<p class="muted">For a person who asked the clinic in person. It closes the account and deletes the name, contact details, photo, uploaded files, chats and notifications. Consultations, issued certificates and e-prescriptions stay without a name until the retention period ends.</p>
+{% if u.role in PATIENT %}<form class="card danger" method="post" data-loading="Erasing…" data-confirm="Erase this account and its personal data? This cannot be undone."><input type="hidden" name="csrf" value="{{ csrf_token() }}"><h2>Erase personal data</h2>
+<p class="muted">For a person who asked the care team in person. It closes the account and deletes the name, contact details, photo, uploaded files, chats and notifications. Consultations, issued certificates and e-prescriptions stay without a name until the retention period ends.</p>
 <label>Your admin password <input type="password" name="password" required autocomplete="current-password"></label>
 <label>Type ERASE <input name="phrase" required autocomplete="off" autocapitalize="characters" maxlength="10"></label>
 <label class="check"><input type="checkbox" name="sure" value="1"> The person asked for this and I checked who they are.</label>

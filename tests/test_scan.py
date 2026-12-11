@@ -33,7 +33,7 @@ class ScanTest(test_portal.PortalBase):
         self.assertEqual(data["valid_until"], later.isoformat())
 
     def test_certificate_text_never_runs_off_the_page(self):
-        data = {"patient": "A", "id_number": "1", "purpose": "P" * 300, "findings": "ok\n\n" + "x" * 900,
+        data = {"patient": "A", "member_no": "1", "purpose": "P" * 300, "findings": "ok\n\n" + "x" * 900,
                 "valid_until": "2030-01-01"}
         lines = [line for part in certificates.body(data) for line in part]
         width = certificates.A4[0] - 120

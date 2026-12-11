@@ -1,0 +1,81 @@
+{% from "_ui.html" import icon %}
+{% macro fields(c, p='') %}
+{% set picked = c.days.split(',') if c.days and c.days != 'daily' else [] %}
+<div class="remfields" data-remfields data-prefix="{{ p }}">
+  <div class="remblock">
+    <label for="{{ p }}medicine"><span class="steplabel">1. Name of the medicine</span>
+    <input id="{{ p }}medicine" name="{{ p }}medicine" value="{{ c.medicine }}" maxlength="100" required autocomplete="off" placeholder="For example: Losartan"></label>
+    <div class="two">
+      <label for="{{ p }}dosage"><span class="steplabel">Dosage <small>(the strength on the box)</small></span>
+      <input id="{{ p }}dosage" name="{{ p }}dosage" value="{{ c.dosage }}" maxlength="60" autocomplete="off" placeholder="For example: 50 mg"></label>
+      <label for="{{ p }}amount"><span class="steplabel">2. Amount each time <small>(how many to take)</small></span>
+      <input id="{{ p }}amount" name="{{ p }}amount" value="{{ c.amount }}" maxlength="60" autocomplete="off" placeholder="For example: 1 tablet"></label>
+    </div>
+  </div>
+  <div class="remblock">
+    <p class="steplabel" id="{{ p }}timeshead">3. What time of day?</p>
+    <div class="timerows" data-times role="group" aria-labelledby="{{ p }}timeshead">
+      {% for t in c.times %}<div class="timerow"><input type="time" name="{{ p }}time" value="{{ t }}" required aria-label="Time {{ loop.index }}"><button type="button" class="secondary small" data-remove-time>Remove</button></div>{% endfor %}
+    </div>
+    <p class="actions"><button type="button" class="secondary" data-add-time>{{ icon('clock') }} Add another time</button></p>
+    <div class="presets" aria-label="Quick choices"><span class="muted">Quick choices:</span>
+      <button type="button" class="secondary small" data-preset="08:00">Once a day</button>
+      <button type="button" class="secondary small" data-preset="08:00,20:00">Twice a day</button>
+      <button type="button" class="secondary small" data-preset="08:00,14:00,20:00">3 times a day</button>
+      <button type="button" class="secondary small" data-preset="06:00,12:00,18:00,22:00">4 times a day</button>
+    </div>
+    {% if c.found is defined and not c.found %}<p class="notice warn"><b>Please check the times.</b> The prescription does not say clearly when to take it{% if c.as_needed %} (it looks like “only when needed”){% endif %}. We put 8:00 AM for you. Change it to what your doctor told you.</p>{% endif %}
+  </div>
+  <div class="remblock">
+    <p class="steplabel" id="{{ p }}dayshead">4. Which days?</p>
+    <label class="check bigcheck"><input type="checkbox" name="{{ p }}every_day" value="1" data-everyday{% if c.days == 'daily' %} checked{% endif %}><span>Every day</span></label>
+    <div class="weekdays" data-weekdays role="group" aria-labelledby="{{ p }}dayshead"{% if c.days == 'daily' %} hidden{% endif %}>
+      {% for d in weekdays %}<label class="daychip"><input type="checkbox" name="{{ p }}day" value="{{ loop.index0 }}"{% if loop.index0|string in picked %} checked{% endif %}><span>{{ d }}</span></label>{% endfor %}
+    </div>
+  </div>
+  <div class="remblock">
+    <p class="steplabel" id="{{ p }}mealhead">5. With food?</p>
+    <div class="mealchips" role="radiogroup" aria-labelledby="{{ p }}mealhead">
+      {% for key, name in meal_names.items() %}<label class="daychip"><input type="radio" name="{{ p }}meal" value="{{ key }}"{% if (c.meal or '') == key %} checked{% endif %}><span>{{ name }}</span></label>{% endfor %}
+    </div>
+  </div>
+  <div class="remblock">
+    <div class="two">
+      <label for="{{ p }}start_date"><span class="steplabel">6. Start date</span><input id="{{ p }}start_date" type="date" name="{{ p }}start_date" value="{{ c.start_date }}" required></label>
+      <label for="{{ p }}end_date"><span class="steplabel">End date <small>(leave empty if it has no end)</small></span><input id="{{ p }}end_date" type="date" name="{{ p }}end_date" value="{{ c.end_date }}"></label>
+    </div>
+    <label for="{{ p }}instructions"><span class="steplabel">Notes from the doctor <small>(optional)</small></span>
+    <input id="{{ p }}instructions" name="{{ p }}instructions" value="{{ c.instructions }}" maxlength="300" autocomplete="off" placeholder="For example: Take with a full glass of water"></label>
+  </div>
+  <div class="summary" role="status" aria-live="polite"><b>In plain words</b><p data-summary>{{ describe(c) }}</p></div>
+</div>
+{% endmacro %}
+
+{% macro add_bar(r, admin=false) %}
+<section class="card remcta">
+  <span class="chip big-chip">{{ icon('alarm') }}</span>
+  <div><h2>{{ 'Add this to reminders' if not admin else 'Set reminders for ' ~ r.patient }}</h2>
+  <p>Kalinga reads the dose and the times from this prescription and fills in the reminder. You can check and change everything before it is saved.</p></div>
+  <a class="button" href="{{ url_for('reminder_from_scan', pid=r.id) }}">{{ icon('alarm') }} Add as Reminder</a>
+</section>
+{% endmacro %}
+
+{% macro state_tag(state) %}{% set names = {'upcoming': 'Coming up', 'due': 'Time to take it', 'snoozed': 'Remind me later', 'taken': 'Taken', 'skipped': 'Skipped', 'missed': 'Missed'} %}<span class="tag dose-{{ state }}">{{ names.get(state, state) }}</span>{% endmacro %}
+
+{% macro today_row(i, admin=false, back='/reminders') %}
+{% set r = i.r %}{% set d = i.dose %}
+<li class="doserow {{ i.state }}">
+  <div class="dosetime">{{ i.time }}</div>
+  <div class="dosebody">
+    <b>{{ r.medicine }}{% if r.dosage %} {{ r.dosage }}{% endif %}</b>
+    <span>{% if r.amount %}{{ r.amount }}{% endif %}{% if r.meal %}{{ ' · ' if r.amount else '' }}{{ meal_names[r.meal]|lower }}{% endif %}{% if admin %}{{ ' · ' if r.amount or r.meal else '' }}For {{ r.patient }}{% endif %}</span>
+    {% if d and d.ask_open %}<span class="asked">Asked to confirm</span>{% endif %}
+  </div>
+  <div class="doseact">{{ state_tag(i.state) }}
+    {% if d and i.state in ['due', 'snoozed', 'missed'] %}
+    <form method="post" action="{{ url_for('dose_answer', did=d.id) }}" data-quiet><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="back" value="{{ back }}"><button name="action" value="taken" class="small">{{ 'Mark as taken' if admin else 'I took it' }}</button>{% if not admin %}<button name="action" value="skipped" class="secondary small">Skip</button>{% endif %}</form>
+    {% if admin %}<details class="askbox"><summary class="button secondary small">Ask if taken</summary><form method="post" action="{{ url_for('dose_ask', did=d.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><label>Message <small>(optional)</small><input name="note" maxlength="200" placeholder="For example: Please take it with water"></label><button class="small">Send check-in</button></form></details>{% endif %}
+    {% endif %}
+  </div>
+</li>
+{% endmacro %}

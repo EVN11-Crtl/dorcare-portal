@@ -27,7 +27,7 @@ def register(app, h, outbox):
 
     def tell_changed(email):
         if outbox.mail_ready():
-            outbox.later(outbox.send_mail, email, "Your DOrCare password was changed",
+            outbox.later(outbox.send_mail, email, "Your Kalinga password was changed",
                          "Your password was just changed. If this was not you, tell the clinic at once.\n")
 
     @app.route("/forgot", methods=["GET", "POST"])
@@ -45,7 +45,7 @@ def register(app, h, outbox):
                 h.run("INSERT INTO reset_tokens(token,user_id,created) VALUES(?,?,?)",
                       digest(token), u["id"], h.now())
                 base = app.config["BASE_URL"] or request.url_root.rstrip("/")
-                outbox.later(outbox.send_mail, u["email"], "Reset your DOrCare password",
+                outbox.later(outbox.send_mail, u["email"], "Reset your Kalinga password",
                              "Someone asked to reset the password of your account.\n\n"
                              f"Open this link within 30 minutes:\n{base}{url_for('reset_password', token=token)}\n\n"
                              "If it was not you, do nothing. Your password stays the same.\n")
@@ -63,7 +63,7 @@ def register(app, h, outbox):
             return redirect(url_for("forgot"))
         if request.method == "POST":
             new = request.form.get("new", "")
-            weak = security.password_problem(new, u["email"], u["name"], u["id_number"])
+            weak = security.password_problem(new, u["email"], u["name"])
             if weak:
                 flash(weak)
             elif new != request.form.get("again", ""):

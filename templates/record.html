@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% from "_ui.html" import icon %}{% block title %}{{ 'My health record' if own else 'Health record' }}{% endblock %}
 {% block body %}
 <div class="page-head"><div><h1>{{ 'My health record' if own else p.name }}</h1>
-<p class="muted">{{ p.role|title }} · ID {{ p.id_number }}{% if p.course %} · {{ p.course }}{% endif %}{% if not own %} · <a href="{{ url_for('person', uid=p.id) }}">Back to the person's page</a>{% endif %}</p></div>
+<p class="muted">{{ p.role|title }} · Member No. {{ p.member_no }}{% if not own %} · <a href="{{ url_for('person', uid=p.id) }}">Back to the person's page</a>{% endif %}</p></div>
 <div class="actions"><button type="button" class="secondary" data-print>Print or save as PDF</button></div></div>
 
 {% if p.allergies %}<p class="notice"><strong>Allergies:</strong> {{ p.allergies }}</p>{% else %}<p class="card quiet"><strong>Allergies:</strong> none recorded</p>{% endif %}

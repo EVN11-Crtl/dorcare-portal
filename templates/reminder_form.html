@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% from "_ui.html" import icon %}{% from "_reminder.html" import fields with context %}{% block title %}{{ 'Edit reminder' if mode == 'edit' else 'New reminder' }}{% endblock %}
+{% block body %}
+<div class="page-head"><div><h1>{{ 'Edit reminder' if mode == 'edit' else 'New reminder' }}</h1><p class="muted">{% if owner and user.role == 'admin' %}For {{ owner.name }}. {% endif %}Fill in each step. The sentence at the bottom shows what Kalinga will remind.</p></div></div>
+<form method="post" class="card remform" data-loading="Saving…"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  {% if user.role == 'admin' and mode == 'new' %}
+  <label for="user_id"><span class="steplabel">Who is this reminder for?</span>
+  <select id="user_id" name="user_id" required><option value="">Choose a person…</option>{% for p in people %}<option value="{{ p.id }}"{% if owner and owner.id == p.id %} selected{% endif %}>{{ p.name }} · {{ p.member_no }}</option>{% endfor %}</select></label>
+  {% endif %}
+  {{ fields(r) }}
+  <div class="actions"><button class="big">Save reminder</button><a class="button secondary big" href="{{ url_for('reminders_admin' if user.role == 'admin' else 'reminders_page') }}">Cancel</a></div>
+</form>
+<script src="{{ url_for('static', filename='reminder-form.js') }}" defer></script>
+{% endblock %}

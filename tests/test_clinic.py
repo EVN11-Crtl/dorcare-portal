@@ -175,17 +175,17 @@ class AnnouncementTest(ClinicBase):
 
     def test_audience_and_expiry(self):
         self.announce(title="Staff meeting", audience="staff", tell="")
-        self.announce(title="Student news", audience="patients", tell="")
+        self.announce(title="Senior news", audience="patients", tell="")
         self.assertNotIn("Staff meeting", self.a.get("/announcements").get_data(as_text=True))
-        self.assertIn("Student news", self.a.get("/announcements").get_data(as_text=True))
+        self.assertIn("Senior news", self.a.get("/announcements").get_data(as_text=True))
         self.assertIn("Staff meeting", self.doc.get("/announcements").get_data(as_text=True))
-        self.assertNotIn("Student news", self.doc.get("/").get_data(as_text=True))
+        self.assertNotIn("Senior news", self.doc.get("/").get_data(as_text=True))
         self.sql_expire = sqlite3.connect(os.path.join(self.tmp.name, "portal.db"))
         yesterday = (clock.today() - timedelta(days=1)).isoformat()
-        self.sql_expire.execute("UPDATE announcements SET expires=? WHERE title='Student news'", (yesterday,))
+        self.sql_expire.execute("UPDATE announcements SET expires=? WHERE title='Senior news'", (yesterday,))
         self.sql_expire.commit()
         self.sql_expire.close()
-        self.assertNotIn("Student news", self.a.get("/announcements").get_data(as_text=True))
+        self.assertNotIn("Senior news", self.a.get("/announcements").get_data(as_text=True))
         self.assertIn("Ended", self.admin.get("/announcements").get_data(as_text=True))
 
     def test_only_the_team_posts_and_only_the_author_or_admin_changes_it(self):
@@ -341,7 +341,7 @@ class PagesNeverCrash(ClinicBase):
         pages = ("/consultations /consultations/1 /consultations/new /consultations/new/4 /consultations/1/edit "
                  "/medicines /medicines/1 /announcements /announcements/new /announcements/1/edit /statistics "
                  "/admin/alerts /account/my-data /").split()
-        for who, name in ((self.a, "student"), (self.b, "other student"), (self.doc, "doctor"), (self.nurse, "nurse"),
+        for who, name in ((self.a, "senior"), (self.b, "other senior"), (self.doc, "doctor"), (self.nurse, "nurse"),
                           (self.admin, "admin"), (self.app.test_client(), "visitor")):
             for p in pages:
                 self.assertLess(who.get(p).status_code, 500, f"{name} {p}")

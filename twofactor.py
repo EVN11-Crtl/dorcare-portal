@@ -38,7 +38,7 @@ def matching_step(secret, code, after=0, now=None):
 
 
 def link(secret, email):
-    name = "DOrCare"
+    name = "Kalinga"
     return f"otpauth://totp/{quote(name)}:{quote(email)}?secret={secret}&issuer={quote(name)}"
 
 

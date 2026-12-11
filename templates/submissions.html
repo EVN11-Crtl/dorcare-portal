@@ -21,7 +21,7 @@
 {% for r in rows %}{% set mark = seen.get((r.kind, r.id)) %}<tr{% if mark %} class="unopened"{% endif %}>
 <td data-label="Item"><div>{{ unopened(mark) }}<b>{{ kind_name(r.kind) }} #{{ r.id }}</b></div></td>
 {% if what %}<td data-label="{{ what }}">{{ r.title }}</td>{% endif %}
-<td data-label="Person"><a href="{{ url_for('person', uid=r.user_id) }}">{{ r.name }}</a><br><span class="muted">{{ r.id_number }}</span>{% if r.course %}<br><span class="muted">{{ r.course }}</span>{% endif %}</td>
+<td data-label="Person"><a href="{{ url_for('person', uid=r.user_id) }}">{{ r.name }}</a><br><span class="muted">{{ r.member_no }}</span></td>
 <td data-label="Sent">{{ r.created|when }}</td>
 <td data-label="Status">{{ badge(('wrong', 'revoked') if r.status == 'revoked' else (r.stage, stage_label(r.kind, r.stage))) }}{% if r.edited_at %} <span class="tag edited">edited</span>{% endif %}{% if r.stage_note %}<br><span class="muted">{{ r.stage_note }}</span>{% endif %}</td>
 <td data-label="Action"><a class="button small" href="{{ url_for(detail, rid=r.id) }}">Open</a></td></tr>

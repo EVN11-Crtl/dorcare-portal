@@ -3,20 +3,22 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#08225e">
+<meta name="theme-color" content="#1f6f78">
+{% if user %}<meta name="csrf" content="{{ csrf_token() }}">{% endif %}
 <link rel="preload" href="{{ url_for('static', filename='fonts/dmsans.woff') }}" as="font" type="font/woff" crossorigin>
 <link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
 <link rel="apple-touch-icon" href="{{ url_for('static', filename='touch-icon.png') }}">
 <link rel="manifest" href="{{ url_for('manifest') }}">
 {% block head %}{% endblock %}
-<title>{% if user and unread_count() %}({{ unread_count() }}) {% endif %}{% block title %}Home{% endblock %} · DOrCare</title>
+<title>{% if user and unread_count() %}({{ unread_count() }}) {% endif %}{% block title %}Home{% endblock %} · Kalinga</title>
 <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 {% block style %}{% endblock %}
 <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+{% if user and alarm_on() %}<script src="{{ url_for('static', filename='reminders.js') }}" defer></script>{% endif %}
 </head>
 {% set patient = user and user.role not in ['admin', 'doctor', 'nurse'] %}
 {% set pending = patient and not user.email_ok %}
-<body class="{{ ('app patient' if patient else 'app staff') if user else 'guest' }} {% block bodyclass %}{% endblock %}">
+<body class="{{ ('app patient' if patient else 'app staff') if user else 'guest' }} {% block bodyclass %}{% endblock %}"{% if user and alarm_on() %} data-alarm="{{ url_for('reminder_alarms') }}"{% endif %}>
 {% set waiting = waiting_counts() if user else {} %}
 {% macro item(endpoint, label, name, also=[], count_of='', extra='', kind='', short='') %}{% set here = (request.endpoint == endpoint and (not kind or (request.view_args or {}).get('kind') == kind)) or request.endpoint in also %}<a href="{{ url_for(endpoint, kind=kind) if kind else url_for(endpoint) }}" class="{{ extra }}{% if here %} on{% endif %}"{% if here %} aria-current="page"{% endif %}{% if short %} aria-label="{{ label }}"{% endif %}>{{ icon(name) }}{% if short %}<span class="long">{{ label }}</span><span class="short" aria-hidden="true">{{ short }}</span>{% else %}<span>{{ label }}</span>{% endif %}{% if count_of %}{% set n = waiting.get(count_of, 0) %}<b class="count navcount" data-waiting="{{ count_of }}" title="Not opened yet"{% if not n %} hidden{% endif %}>{{ n }}</b>{% endif %}</a>{% endmacro %}
 {% macro bell(extra='') %}{% set n = unread_count() %}<a class="bell {{ extra }}{% if request.endpoint == 'notifications' %} on{% endif %}" href="{{ url_for('notifications') }}" data-count-url="{{ url_for('notification_count') }}">{{ icon('bell') }}<span>Notifications</span><b class="count"{% if not n %} hidden{% endif %}>{{ n }}</b></a>{% endmacro %}
@@ -25,12 +27,13 @@
 <div id="busy" role="status" hidden><div class="busy-box"><span class="loader" aria-hidden="true"><i></i><i></i><b></b></span><p id="busy-text">Working…</p></div></div>
 {% if user %}
 <header>
-  <a class="brand" href="{{ url_for('home') }}"><img src="{{ url_for('static', filename='logo.png') }}" alt=""><span>DOrCare<small>DOrSU Health and Wellness</small></span></a>
+  <a class="brand" href="{{ url_for('home') }}"><img src="{{ url_for('static', filename='logo-dark.png') }}" alt=""><span>Kalinga<small>Linked by Care</small></span></a>
   {% if not patient %}<input type="checkbox" id="menu" class="menu-toggle"><label for="menu" class="menu-button">☰ Menu <b class="count"{% if not unread_count() %} hidden{% endif %}>{{ unread_count() }}</b></label>{% endif %}
   {% if patient and not pending %}<div class="quick">{{ item('history', 'History', 'clock') }}{{ bell() }}{{ item('account', 'Account', 'user') }}</div>{% endif %}
   {% if not pending %}<nav aria-label="Main">
     {% if patient %}
       {{ item('home', 'Home', 'home') }}
+      {{ item('reminders_page', 'Reminders', 'alarm', ['reminder_new', 'reminder_edit', 'reminder_from_scan'], short='Reminders') }}
       {{ item('erx_list', 'e-Prescription', 'pen', ['erx_view'], 'erx', short='e-Rx') }}
       {{ item('prescriptions', 'AI Reader', 'scan', ['prescription'], 'prescription', short='AI Reader') }}
       {{ item('labs', 'Laboratory Result', 'flask', ['lab'], 'lab', short='Laboratory') }}
@@ -45,6 +48,7 @@
       {{ item('submissions', 'Medical Certificate', 'cert', ['cert'], 'certificate', kind='certificate') }}
       {{ item('doctor_requests', 'Doctor Requests', 'chat', ['chat_view'], 'chat') }}
       <p class="navgroup">Clinic</p>
+      {% if user.role == 'admin' %}{{ item('reminders_admin', 'Reminders', 'alarm', ['reminder_new', 'reminder_edit', 'reminder_from_scan']) }}{% endif %}
       {{ item('erx_list', 'e-Prescriptions', 'pen', ['erx_view', 'erx_new', 'erx_pick']) }}
       {{ item('consultations', 'Consultations', 'pulse', ['consultation', 'consultation_new', 'consultation_pick', 'consultation_edit']) }}
       {{ item('medicines', 'Medicines', 'pill', ['medicine']) }}
@@ -60,7 +64,6 @@
       {{ item('alerts_page', 'Alerts', 'alert') }}
       {{ item('system_status', 'System status', 'gear') }}
       {{ item('problem_reports', 'Problem reports', 'list') }}
-      {{ item('school_records', 'University records', 'shield') }}
       {% endif %}
       <p class="navgroup">Tools</p>
       {{ item('announcements', 'Announcements', 'megaphone', ['announcement_new', 'announcement_edit']) }}
@@ -91,13 +94,25 @@
   {% elif ep == 'consultation_new' %}{% set back = url_for('person', uid=request.view_args.uid) %}
   {% elif ep == 'medicine' %}{% set back = url_for('medicines') %}
   {% elif ep in ['announcement_new', 'announcement_edit'] %}{% set back = url_for('announcements') %}
+  {% elif ep in ['reminder_new', 'reminder_edit'] %}{% set back = url_for('reminders_admin' if user.role == 'admin' else 'reminders_page') %}
+  {% elif ep == 'reminder_from_scan' %}{% set back = url_for('prescription', rid=request.view_args.pid) %}
   {% elif ep == 'my_data' %}{% set back = url_for('account') %}
   {% else %}{% set back = url_for('home') %}{% endif %}
   <p class="back"><a class="button secondary small" href="{{ back }}">← Back</a></p>{% endif %}
-  {% for m in get_flashed_messages() %}<p class="flash" role="status">{{ m }}</p>{% endfor %}
   {% block body %}{% endblock %}
 </main>
-<footer>Davao Oriental State University · Health Services Unit · Records are confidential (RA 10173) · <a href="{{ url_for('privacy') }}">Privacy Notice</a>{% if user and not pending and request.endpoint != 'report_problem' %} · <a href="{{ url_for('report_problem', **{'from': request.path}) }}">Report a problem</a>{% endif %}</footer>
+{% set flashes = get_flashed_messages() %}
+{% if flashes %}{% set bad = flashes|join(' ')|flashbad %}
+<div class="popup-layer" data-popup data-tone="{{ 'bad' if bad else 'good' }}" hidden>
+  <div class="popup" role="alertdialog" aria-modal="true" aria-labelledby="popup-title" aria-describedby="popup-body" tabindex="-1">
+    <span class="popup-icon" aria-hidden="true"></span>
+    <h2 id="popup-title">{{ 'Please check this' if bad else 'Done' }}</h2>
+    <div id="popup-body">{% for m in flashes %}<p>{{ m }}</p>{% endfor %}</div>
+    <button type="button" class="popup-ok" data-popup-close>OK</button>
+  </div>
+</div>
+<noscript><style>.popup-layer[hidden]{display:grid!important}</style></noscript>{% endif %}
+<footer>Kalinga Elderly Care · Linked by Care · Records are confidential (RA 10173) · <a href="{{ url_for('privacy') }}">Privacy Notice</a>{% if user and not pending and request.endpoint != 'report_problem' %} · <a href="{{ url_for('report_problem', **{'from': request.path}) }}">Report a problem</a>{% endif %}</footer>
 </div>
 </body>
 </html>

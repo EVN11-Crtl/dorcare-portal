@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% block title %}Create Prescription{% endblock %}
 {% block body %}
 <h1>Create Prescription</h1>
-<p class="muted">{{ p.name }} · ID {{ p.id_number }}</p>
+<p class="muted">{{ p.name }} · Member No. {{ p.member_no }}</p>
 <p class="card"><strong>Allergies on record:</strong> {{ p.allergies or 'none recorded' }}</p>
 {% if doctor and not licensed %}<p class="card">Your license number is missing. Ask the administrator to add it before you issue a prescription.</p>{% endif %}
 <form class="card" method="post" data-loading="Publishing…"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="patient_shown" value="{{ p.name }}">

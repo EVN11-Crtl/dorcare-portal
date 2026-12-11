@@ -3,7 +3,7 @@
 <div class="page-head"><div><h1>Consultation #{{ v.id }}</h1><p class="muted">{{ v.visited|when }}{% if v.staff %} · {{ v.staff }} ({{ v.staff_role }}){% endif %}</p></div>
 {% if can_edit %}<div class="actions"><a class="button secondary" href="{{ url_for('consultation_edit', vid=v.id) }}">Correct</a></div>{% endif %}</div>
 <section class="card"><div class="card-head"><h2>{% if staff or user.role == 'admin' %}<a href="{{ url_for('person', uid=v.user_id) }}">{{ v.patient }}</a>{% else %}{{ v.patient }}{% endif %}</h2></div>
-<p class="muted">ID {{ v.id_number }}{% if v.course %} · {{ v.course }}{% endif %}</p>
+<p class="muted">Member No. {{ v.member_no }}</p>
 {% if user.id != v.user_id %}<p><strong>Allergies on record:</strong> {{ v.allergies or 'none recorded' }}</p>{% endif %}</section>
 <section class="card"><h2>Visit</h2>
 <dl class="stack"><dt>Came for</dt><dd class="pre">{{ v.complaint }}</dd>

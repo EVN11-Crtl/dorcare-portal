@@ -30,8 +30,8 @@ def register(app, h, outbox):
         h.run("DELETE FROM email_tokens WHERE user_id=? OR created<?", uid, oldest())
         h.run("INSERT INTO email_tokens(token,user_id,created) VALUES(?,?,?)", digest(token), uid, h.now())
         base = app.config["BASE_URL"] or request.url_root.rstrip("/")
-        outbox.later(outbox.send_mail, email, "Confirm your DOrCare email",
-                     "Open this link to confirm your email and start using DOrCare:\n"
+        outbox.later(outbox.send_mail, email, "Confirm your Kalinga email",
+                     "Open this link to confirm your email and start using Kalinga:\n"
                      f"{base}{url_for('verify_email_link', token=token)}\n\n"
                      "The link works for 24 hours. If you did not create an account, ignore this message.\n")
 

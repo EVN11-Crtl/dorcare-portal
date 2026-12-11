@@ -55,7 +55,7 @@ def register(app, h):
 
         profile = plain(h.one("SELECT * FROM users WHERE id=?", uid), drop=("signature", "photo"))
         data = {
-            "about_this_file": "A copy of the information DOrCare (DOrSU Health and Wellness) holds about you.",
+            "about_this_file": "A copy of the information Kalinga holds about you.",
             "made_on": stamp(),
             "profile": profile,
             "consultations": rows(
@@ -79,6 +79,10 @@ def register(app, h):
                               "messages": rows("SELECT sender, body, created FROM chat_messages WHERE chat_id=? "
                                                "ORDER BY id", c["id"])}
                              for c in h.q("SELECT * FROM chats WHERE user_id=? ORDER BY id", uid)],
+            "medicine_reminders": rows("SELECT medicine, dosage, amount, instructions, meal, times, days, start_date, "
+                                       "end_date, active, created FROM reminders WHERE user_id=? ORDER BY id", uid),
+            "medicine_doses": rows("SELECT r.medicine, d.due_at, d.status, d.answered_at FROM reminder_doses d "
+                                   "JOIN reminders r ON r.id=d.reminder_id WHERE d.user_id=? ORDER BY d.id", uid),
             "notifications": rows("SELECT text, created, read_at FROM notifications WHERE user_id=? ORDER BY id", uid),
             "activity": rows("SELECT action, created, ip FROM logs WHERE user_id=? ORDER BY id", uid)}
         return data, files
@@ -115,13 +119,14 @@ def register(app, h):
                         "DELETE FROM chat_messages WHERE chat_id IN (SELECT id FROM chats WHERE user_id=?)",
                         "DELETE FROM chats WHERE user_id=?",
                         "DELETE FROM revisions WHERE prescription_id IN (SELECT id FROM prescriptions WHERE user_id=?)",
+                        "DELETE FROM reminder_doses WHERE user_id=?", "DELETE FROM reminders WHERE user_id=?",
                         "DELETE FROM prescriptions WHERE user_id=?", "DELETE FROM labs WHERE user_id=?"):
                 conn.execute(sql, (uid,))
             conn.execute(
-                "UPDATE users SET name='Erased account', email=?, id_number=?, password=?, course='', license='', "
-                "signature=NULL, active=0, phone='', birthdate='', sex='', address='', department='', "
+                "UPDATE users SET name='Erased account', email=?, member_no=?, password=?, license='', "
+                "signature=NULL, active=0, phone='', birthdate='', sex='', address='', "
                 "blood_type='', allergies='', emergency_name='', emergency_phone='', photo=NULL, qr_token=?, "
-                "totp_nonce='', totp_on=0, totp_last=0, recovery='', email_alerts=0, sms_alerts=0, verified=0, "
+                "totp_nonce='', totp_on=0, totp_last=0, recovery='', email_alerts=0, sms_alerts=0, "
                 "email_ok=1, erased_at=? WHERE id=?",
                 (f"erased-{uid}@erased.invalid", f"erased-{uid}", generate_password_hash(secrets.token_hex(32)),
                  secrets.token_urlsafe(18), stamp(), uid))
@@ -161,7 +166,7 @@ def register(app, h):
         out = build_zip(g.user["id"])
         h.log(g.user["id"], "Downloaded a copy of their own data")
         return send_file(out, mimetype="application/zip", as_attachment=True,
-                         download_name=f"my-dorcare-data-{clock.today().isoformat()}.zip")
+                         download_name=f"my-kalinga-data-{clock.today().isoformat()}.zip")
 
     @app.post("/account/my-data/erase")
     @h.need(*h.patient_roles)

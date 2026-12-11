@@ -2,13 +2,12 @@
 {% block body %}
 <section class="card profile">
   {% if p.photo %}<img class="avatar" src="{{ url_for('photo', uid=p.id) }}" alt="Photo of {{ p.name }}">{% else %}<div class="avatar">{{ p.name[:1]|upper }}</div>{% endif %}
-  <div><h1>{{ p.name }}</h1><p class="muted">{{ p.role|title }} · ID {{ p.id_number }}</p>{% if p.course %}<p class="muted">{{ p.course }}</p>{% endif %}
-  {% if records_loaded() and p.role in ['student', 'instructor', 'staff'] %}<p><span class="tag {{ 'verified' if p.verified else 'pending' }}">{{ 'ID matches university records' if p.verified else 'ID not matched with university records' }}</span></p>{% endif %}
-  {% if not p.active %}<p><span class="tag rejected">account disabled</span></p>{% elif open_visit %}<p><span class="tag verified">in clinic since {{ open_visit.time_in|when }}</span></p>{% endif %}</div>
+  <div><h1>{{ p.name }}</h1><p class="muted">{{ role_name(p.role) }} · Member No. {{ p.member_no }}</p>
+  {% if not p.active %}<p><span class="tag rejected">account disabled</span></p>{% elif open_visit %}<p><span class="tag verified">at the care desk since {{ open_visit.time_in|when }}</span></p>{% endif %}</div>
 </section>
-{% if p.role in ['student', 'instructor', 'staff'] %}<p><a class="button secondary" href="{{ url_for('person_record', uid=p.id) }}">Health record</a></p>{% endif %}
-{% if user.role in ['doctor', 'admin'] and p.active and p.role in ['student', 'instructor', 'staff'] %}<p><a class="button" href="{{ url_for('erx_new', uid=p.id) }}">{{ 'Write e-Prescription' if user.role == 'doctor' else 'Create Prescription' }}</a></p>{% endif %}
-{% if user.role in ['doctor', 'nurse'] and p.active and p.role in ['student', 'instructor', 'staff'] %}<p><a class="button" href="{{ url_for('consultation_new', uid=p.id) }}">New consultation</a></p>{% endif %}
+{% if p.role in PATIENT %}<p><a class="button secondary" href="{{ url_for('person_record', uid=p.id) }}">Health record</a></p>{% endif %}
+{% if user.role in ['doctor', 'admin'] and p.active and p.role in PATIENT %}<p><a class="button" href="{{ url_for('erx_new', uid=p.id) }}">{{ 'Write e-Prescription' if user.role == 'doctor' else 'Create Prescription' }}</a></p>{% endif %}
+{% if user.role in ['doctor', 'nurse'] and p.active and p.role in PATIENT %}<p><a class="button" href="{{ url_for('consultation_new', uid=p.id) }}">New consultation</a></p>{% endif %}
 {% if open_visit or p.active %}
 <form class="card inline" method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
   {% if open_visit %}<button name="action" value="out">Record time out</button>
@@ -18,7 +17,7 @@
 <div class="split">
 <section class="card"><h2>Information</h2><dl>
   <dt>Email</dt><dd>{{ p.email|softwrap }}</dd><dt>Phone</dt><dd>{{ p.phone or '—' }}</dd><dt>Birth date</dt><dd>{{ p.birthdate or '—' }}</dd>
-  <dt>Sex</dt><dd>{{ p.sex or '—' }}</dd>{% if p.role == 'student' %}<dt>Course</dt><dd>{{ p.course or '—' }}</dd>{% endif %}<dt>Department</dt><dd>{{ p.department or '—' }}</dd><dt>Address</dt><dd>{{ p.address or '—' }}</dd>
+  <dt>Sex</dt><dd>{{ p.sex or '—' }}</dd><dt>Address</dt><dd>{{ p.address or '—' }}</dd>
   <dt>Emergency</dt><dd>{{ p.emergency_name or '—' }} {{ p.emergency_phone }}</dd>
   <dt>Blood type</dt><dd>{{ p.blood_type or '—' }}</dd><dt>Allergies</dt><dd>{{ p.allergies or '—' }}</dd>
 </dl></section>
@@ -31,7 +30,7 @@
 {% endfor %}
 </div>
 </div>
-{% set written = erx_of(p.id) %}{% if p.role in ['student', 'instructor', 'staff'] %}
+{% set written = erx_of(p.id) %}{% if p.role in PATIENT %}
 <h2>e-Prescriptions</h2>
 <table><tr><th>Number</th><th>Issued</th><th>Medicines</th><th>Status</th></tr>
 {% for r, d, state in written %}<tr><td data-label="Number"><a href="{{ url_for('erx_view', rid=r.id) }}">{{ d.number }}</a></td><td data-label="Issued">{{ d.issued }}</td><td data-label="Medicines">{{ d['items']|map(attribute='medicine')|join(', ') }}</td><td data-label="Status"><span class="tag {{ {'valid': 'completed', 'cancelled': 'wrong', 'expired': 'pending'}[state] }}">{{ state|title }}</span></td></tr>{% else %}<tr><td colspan="4">None written yet.</td></tr>{% endfor %}</table>

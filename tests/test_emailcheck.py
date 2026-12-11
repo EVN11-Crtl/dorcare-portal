@@ -1,7 +1,7 @@
 import re
 
 from test_features import Base
-from test_portal import COURSE, PW
+from test_portal import PW
 
 MAIL = {"PORTAL_SMTP_HOST": "mail.test", "PORTAL_SMTP_USER": "c@t.test", "PORTAL_SMTP_PASSWORD": "x"}
 NEWPW = "mango river lantern 42"
@@ -16,8 +16,8 @@ class EmailCheckTest(Base):
 
     def signup(self, email="new@t.test", **extra):
         c = self.app.test_client()
-        data = dict(role="student", email=email, name="New Person", id_number="2026-0001", password=PW,
-                    course=COURSE, consent="1")
+        data = dict(role="senior", email=email, name="New Person", member_no="2026-0001", password=PW,
+                    consent="1")
         data.update(extra)
         r = self.post(c, "/register", **data)
         return c, r

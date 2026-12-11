@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% block title %}{{ 'Correct consultation' if visit else 'New consultation' }}{% endblock %}
 {% block body %}
 <h1>{{ 'Correct consultation #' ~ visit.id if visit else 'New consultation' }}</h1>
-<p class="muted">{{ p.name }} · ID {{ p.id_number }}{% if p.course %} · {{ p.course }}{% endif %}</p>
+<p class="muted">{{ p.name }} · Member No. {{ p.member_no }}</p>
 <p class="card"><strong>Allergies on record:</strong> {{ p.allergies or 'none recorded' }}</p>
 <form class="card" method="post" data-loading="Saving…"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
 <label>What the patient came for <textarea name="complaint" rows="2" maxlength="500" required{% if not visit %} autofocus{% endif %}>{{ form.get('complaint', '') }}</textarea></label>

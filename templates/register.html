@@ -1,20 +1,16 @@
-{% extends "base.html" %}{% from "_ui.html" import course_select %}{% block title %}Create account{% endblock %}
+{% extends "base.html" %}{% block title %}Create account{% endblock %}
 {% set form = form or {} %}
 {% block body %}
 <div class="auth">
   {% include "_auth.html" %}
   <section class="auth-form">
-    <h1>Create your account</h1><p class="muted">For DOrSU students, instructors and staff.</p>
+    <h1>Create your account</h1><p class="muted">For seniors, family members and caregivers.</p>
     <form method="post" data-loading="Creating your account…"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      {% if records_loaded() %}<p class="notice">Use your name and ID number exactly as they are in the university's records.</p>{% endif %}
       <label>Full name <input name="name" value="{{ form.get('name', '') }}" required autocomplete="name" placeholder="First name, then last name"></label>
-      <div class="two"><label>Student or employee ID <input name="id_number" value="{{ form.get('id_number', '') }}" required autocomplete="off" autocapitalize="characters"></label>
-      <label>I am a <select name="role">{% for value, label in (("student", "Student"), ("instructor", "Instructor"), ("staff", "Administrative staff")) %}<option value="{{ value }}"{% if form.get('role') == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></label></div>
-      {% if records_loaded() and records_ask_birthdate() %}<label>Birth date <input type="date" name="birthdate" value="{{ form.get('birthdate', '') }}" required autocomplete="bday"></label>{% endif %}
-      <label data-student-only>Course (students) {{ course_select(COURSE_GROUPS, blank='Choose your course') }}</label>
+      <label>I am a <select name="role">{% for value in ("senior", "caregiver") %}<option value="{{ value }}"{% if form.get('role') == value %} selected{% endif %}>{{ role_name(value) }}</option>{% endfor %}</select></label>
       <label>Email <input type="email" name="email" value="{{ form.get('email', '') }}" required autocomplete="email" inputmode="email" autocapitalize="none"></label>
       <label>Password (12 characters or more; a few unrelated words work well) <span class="reveal"><input type="password" autocapitalize="none" autocorrect="off" spellcheck="false" name="password" id="password" minlength="12" maxlength="128" required autocomplete="new-password"><button type="button" data-reveal="password" aria-pressed="false">Show</button></span></label>
-      <label class="check"><input type="checkbox" name="consent" value="1" required> <span>I consent to the Health Services Unit collecting and processing my health information for clinic services, under the Data Privacy Act of 2012 (<a href="{{ url_for('privacy') }}" target="_blank" rel="noopener">read the Privacy Notice</a>). I understand that prescription photos I upload and my Health Chat messages to the AI are processed by an online AI service ({{ ai_status().provider }}), a company outside the university.{% if cloud %} My records are kept in an online database (Supabase), also a company outside the university.{% endif %}</span></label>
+      <label class="check"><input type="checkbox" name="consent" value="1" required> <span>I consent to the Kalinga team collecting and processing my health information for care services, under the Data Privacy Act of 2012 (<a href="{{ url_for('privacy') }}" target="_blank" rel="noopener">read the Privacy Notice</a>). I understand that prescription photos I upload and my Health Chat messages to the AI are processed by an online AI service ({{ ai_status().provider }}), a company outside Kalinga.{% if cloud %} My records are kept in an online database (Supabase), also a company outside Kalinga.{% endif %}</span></label>
       <button class="big">Create account</button>
     </form>
     <p class="center">Already registered? <a href="{{ url_for('login') }}">Sign in</a></p>

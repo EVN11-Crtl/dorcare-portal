@@ -297,10 +297,6 @@ def register(app, h, outbox, scheduler):
         secure = bool(app.config.get("SESSION_COOKIE_SECURE"))
         rows.append(row("ok" if secure else "info", "Secure connection (HTTPS)",
                         "On." if secure else "Off. Fine for a trial on one computer. Turn it on before real use."))
-        loaded = h.one("SELECT COUNT(*) n FROM school_records")["n"]
-        rows.append(row("ok" if loaded else "info", "University records",
-                        f"{loaded} people loaded. Sign-up is checked against them." if loaded else
-                        "Not loaded, so anyone can register with any ID number."))
         if state.get("clean_at"):
             rows.append(row("ok", "Automatic clean-up",
                             f"Last run {age_text(time.time() - state['clean_at'])} ago: "

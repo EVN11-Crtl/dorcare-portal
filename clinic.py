@@ -139,7 +139,7 @@ def register(app, h):
         return g.user["role"] == "doctor" or (g.user["role"] == "nurse" and visit["staff_id"] == g.user["id"])
 
     def one_visit(vid):
-        v = h.one("SELECT v.*, p.name patient, p.id_number, p.course, p.role patient_role, p.allergies, "
+        v = h.one("SELECT v.*, p.name patient, p.member_no, p.role patient_role, p.allergies, "
                   "p.birthdate, p.sex, s.name staff, s.role staff_role, u.name changed_by FROM visits v "
                   "JOIN users p ON p.id=v.user_id LEFT JOIN users s ON s.id=v.staff_id "
                   "LEFT JOIN users u ON u.id=v.updated_by WHERE v.id=?", vid)
@@ -160,7 +160,7 @@ def register(app, h):
             parts.append("v.user_id=?")
             args.append(g.user["id"])
         if like:
-            parts.append("(p.name LIKE ? OR p.id_number LIKE ? OR v.diagnosis LIKE ? OR v.complaint LIKE ?)")
+            parts.append("(p.name LIKE ? OR p.member_no LIKE ? OR v.diagnosis LIKE ? OR v.complaint LIKE ?)")
             args += [like] * 4
         if start:
             parts.append("substr(v.visited,1,10)>=?")
@@ -172,14 +172,14 @@ def register(app, h):
         base = ("FROM visits v JOIN users p ON p.id=v.user_id LEFT JOIN users s ON s.id=v.staff_id" + clause)
         if a.get("format") == "csv" and g.user["role"] in ("admin", "doctor"):
             h.log(g.user["id"], "Exported the consultation list")
-            fields = ("visited", "patient", "id_number", "course", "complaint", "bp_sys", "bp_dia", "temp", "pulse",
+            fields = ("visited", "patient", "member_no", "complaint", "bp_sys", "bp_dia", "temp", "pulse",
                       "resp", "spo2", "weight", "height", "diagnosis", "treatment", "advice", "followup", "staff")
-            rows = h.q("SELECT v.*, p.name patient, p.id_number, p.course, s.name staff " + base + " ORDER BY v.id DESC", *args)
+            rows = h.q("SELECT v.*, p.name patient, p.member_no, s.name staff " + base + " ORDER BY v.id DESC", *args)
             return admin_views.csv_file("consultations.csv", fields, [[r[f] for f in fields] for r in rows])
         total = h.one("SELECT COUNT(*) n " + base, *args)["n"]
         pages = max((total + PAGE - 1) // PAGE, 1)
         page = min(page_number(), pages)
-        rows = h.q("SELECT v.id, v.visited, v.complaint, v.diagnosis, v.followup, p.name patient, p.id_number, "
+        rows = h.q("SELECT v.id, v.visited, v.complaint, v.diagnosis, v.followup, p.name patient, p.member_no, "
                    "s.name staff, (SELECT COUNT(*) FROM dispenses d WHERE d.visit_id=v.id) given " + base +
                    f" ORDER BY v.id DESC LIMIT {PAGE} OFFSET ?", *args, (page - 1) * PAGE)
         keep = {k: a[k] for k in ("q", "start", "end") if a.get(k) and not mine}
@@ -193,8 +193,8 @@ def register(app, h):
         found = None
         if search:
             like = f"%{search}%"
-            found = h.q("SELECT id, name, id_number, role, course FROM users WHERE active=1 AND role IN "
-                        f"({patient_marks}) AND (name LIKE ? OR id_number LIKE ?) ORDER BY name LIMIT 20",
+            found = h.q("SELECT id, name, member_no, role FROM users WHERE active=1 AND role IN "
+                        f"({patient_marks}) AND (name LIKE ? OR member_no LIKE ?) ORDER BY name LIMIT 20",
                         *h.patient_roles, like, like)
         return render_template("consultation_pick.html", search=search, found=found)
 

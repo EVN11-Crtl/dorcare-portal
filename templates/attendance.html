@@ -3,7 +3,7 @@
 <h1>Clinic attendance</h1>
 <form class="card inline" method="get"><label>Date <input type="date" name="day" value="{{ day }}"></label><button>Show</button>
 <a class="button secondary" data-download href="{{ url_for('attendance', day=day, format='csv') }}">Download CSV</a></form>
-<table><tr><th>Name</th><th>ID number</th><th>Course</th><th>Purpose</th><th>Time in</th><th>Time out</th></tr>
-{% for r in rows %}<tr><td data-label="Name"><a href="{{ url_for('person', uid=r.user_id) }}">{{ r.name }}</a></td><td data-label="ID number">{{ r.id_number }}</td><td data-label="Course">{{ r.course or '—' }}</td><td data-label="Purpose">{{ r.purpose }}</td><td data-label="Time in">{{ (r.time_in|when).split(', ')[-1] }}</td><td data-label="Time out">{{ r.time_out|when if r.time_out else '—' }}</td></tr>
+<table><tr><th>Name</th><th>Member No.</th><th>Purpose</th><th>Time in</th><th>Time out</th></tr>
+{% for r in rows %}<tr><td data-label="Name"><a href="{{ url_for('person', uid=r.user_id) }}">{{ r.name }}</a></td><td data-label="Member No.">{{ r.member_no }}</td><td data-label="Purpose">{{ r.purpose }}</td><td data-label="Time in">{{ (r.time_in|when).split(', ')[-1] }}</td><td data-label="Time out">{{ r.time_out|when if r.time_out else '—' }}</td></tr>
 {% else %}<tr><td colspan="6">No visits on this date.</td></tr>{% endfor %}</table>
 {% endblock %}

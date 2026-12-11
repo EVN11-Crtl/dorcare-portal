@@ -73,7 +73,7 @@ def register(app, h):
             "units": count(f"SELECT COALESCE(SUM(qty),0) n FROM dispenses WHERE {between('created')}", *span)}
         diagnoses = h.q("SELECT lower(trim(diagnosis)) name, COUNT(*) n FROM visits WHERE diagnosis!='' AND "
                         f"{between('visited')} GROUP BY 1 ORDER BY n DESC, name LIMIT 10", *span)
-        courses = h.q("SELECT CASE WHEN u.course='' OR u.course IS NULL THEN u.role ELSE u.course END name, COUNT(*) n "
+        groups = h.q("SELECT u.role name, COUNT(*) n "
                       f"FROM visits v JOIN users u ON u.id=v.user_id WHERE {between('v.visited')} "
                       "GROUP BY 1 ORDER BY n DESC, name LIMIT 8", *span)
         purposes = h.q("SELECT purpose name, COUNT(*) n FROM attendance WHERE purpose!='' AND "
@@ -85,7 +85,7 @@ def register(app, h):
         monthly = months(today)
         top = max([m["visits"] for m in monthly] + [1])
         return render_template("statistics.html", start=start.isoformat(), end=end.isoformat(), summary=summary,
-                               diagnoses=diagnoses, courses=courses, purposes=purposes, medicines=medicines,
+                               diagnoses=diagnoses, groups=groups, purposes=purposes, medicines=medicines,
                                low=low, monthly=monthly, top=top, today=today.isoformat())
 
     def alert(level, title, detail, endpoint="", **args):

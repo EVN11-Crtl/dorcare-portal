@@ -1,7 +1,7 @@
 import sys
 
 if sys.version_info < (3, 10):
-    raise SystemExit("DOrCare needs Python 3.10 or newer (3.12 is what it was tested with). "
+    raise SystemExit("Kalinga needs Python 3.10 or newer (3.12 is what it was tested with). "
                      "You have " + sys.version.split()[0] + ". Install a newer Python from python.org.")
 from markupsafe import Markup, escape
 import functools
@@ -9,6 +9,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import secrets
 import sqlite3
 import uuid
@@ -44,8 +45,8 @@ import passwordreset
 import push
 import evaluation
 import record
+import reminders
 import reports
-import records
 import security
 import people
 import speed
@@ -53,13 +54,13 @@ import submissions
 import twofactor
 import virusscan
 import workflow
-from settings import CLINIC_ROLES, DESK_ROLES, LISTED, MAGIC, PATIENT_ROLES, PER_PAGE, PROFILE
+from settings import CLINIC_ROLES, DESK_ROLES, LISTED, MAGIC, PATIENT_ROLES, PER_PAGE, PROFILE, ROLE_NAMES
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL,
- password TEXT NOT NULL, name TEXT NOT NULL, id_number TEXT NOT NULL, role TEXT NOT NULL,
+ password TEXT NOT NULL, name TEXT NOT NULL, member_no TEXT NOT NULL, role TEXT NOT NULL,
  license TEXT DEFAULT '', signature BLOB, active INTEGER DEFAULT 1, consent_at TEXT, created TEXT);
 CREATE TABLE IF NOT EXISTS labs(id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id),
  test_type TEXT, note TEXT, file TEXT, original TEXT, status TEXT DEFAULT 'pending',
@@ -74,19 +75,20 @@ CREATE TABLE IF NOT EXISTS logs(id INTEGER PRIMARY KEY, user_id INTEGER, actor_i
 """
 
 
-def load_courses():
-    groups = []
-    with open(os.path.join(BASE, "data", "courses.txt"), encoding="utf-8-sig") as f:
-        for line in map(str.strip, f):
-            if line.startswith("[") and line.endswith("]"):
-                groups.append((line[1:-1], []))
-            elif line and not line.startswith("#") and groups:
-                groups[-1][1].append(line)
-    return groups
-
-
-COURSE_GROUPS = load_courses()
-COURSES = {course for _, names in COURSE_GROUPS for course in names}
+def retire_school(conn):
+    have = {r[1] for r in conn.execute("PRAGMA table_info(users)")}
+    conn.execute("DROP INDEX IF EXISTS users_idno")
+    if "id_number" in have and "member_no" not in have:
+        conn.execute("ALTER TABLE users RENAME COLUMN id_number TO member_no")
+    for column in ("course", "department", "verified"):
+        if column in have:
+            try:
+                conn.execute(f"ALTER TABLE users DROP COLUMN {column}")
+            except sqlite3.OperationalError:
+                pass
+    conn.execute("DROP TABLE IF EXISTS school_records")
+    conn.execute("UPDATE users SET role='senior' WHERE role IN ('student','instructor','staff')")
+    conn.execute("UPDATE users SET member_no='EC-'||printf('%05d', id) WHERE member_no NOT LIKE 'EC-%'")
 
 
 def migrate(conn):
@@ -96,15 +98,14 @@ CREATE TABLE IF NOT EXISTS attendance(id INTEGER PRIMARY KEY, user_id INTEGER NO
  purpose TEXT, time_in TEXT, time_out TEXT, recorded_by INTEGER REFERENCES users(id));
 CREATE UNIQUE INDEX IF NOT EXISTS one_open_visit ON attendance(user_id) WHERE time_out IS NULL;
 """)
+    retire_school(conn)
     wanted = {"users": [f"{c} TEXT DEFAULT ''" for c in PROFILE] + ["photo BLOB", "qr_token TEXT",
-                                                                    "course TEXT DEFAULT ''",
                                                                     "totp_nonce TEXT DEFAULT ''",
                                                                     "totp_on INTEGER DEFAULT 0",
                                                                     "totp_last INTEGER DEFAULT 0",
                                                                     "recovery TEXT DEFAULT ''",
                                                                     "email_alerts INTEGER DEFAULT 0",
                                                                     "sms_alerts INTEGER DEFAULT 0",
-                                                                    "verified INTEGER DEFAULT 0",
                                                                     "erased_at TEXT DEFAULT ''",
                                                                     "email_ok INTEGER DEFAULT 1"],
               "prescriptions": ["engine TEXT DEFAULT 'ocr'", "ai_note TEXT DEFAULT ''"],
@@ -151,16 +152,20 @@ CREATE UNIQUE INDEX IF NOT EXISTS one_open_visit ON attendance(user_id) WHERE ti
     chat.migrate(conn)
     security.migrate(conn)
     passwordreset.migrate(conn)
-    records.migrate(conn)
     push.migrate(conn)
     eprescription.migrate(conn)
     clinic.migrate(conn)
     announce.migrate(conn)
     reports.migrate(conn)
     emailcheck.migrate(conn)
+    reminders.migrate(conn)
     for name, what in database.INDEXES:
         conn.execute(f"CREATE INDEX IF NOT EXISTS {name} ON {what}")
     conn.commit()
+
+
+def member_number(uid):
+    return f"EC-{uid:05d}"
 
 
 def now():
@@ -252,7 +257,7 @@ def create_app(config=None):
     app.config.update(config or {})
     app.config.setdefault("REQUIRE_2FA", not app.config.get("TESTING"))
     https = app.config["SESSION_COOKIE_SECURE"]
-    app.config["SESSION_COOKIE_NAME"] = "__Host-dorsu" if https else "dorsu_session"
+    app.config["SESSION_COOKIE_NAME"] = "__Host-kalinga" if https else "kalinga_session"
     app.config["TRUSTED_HOSTS"] = security.trusted_hosts(app.config["BASE_URL"], os.environ.get("PORTAL_HOSTS", ""))
     if os.environ.get("PORTAL_PROXY") in ("1", "any"):
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
@@ -327,7 +332,7 @@ def create_app(config=None):
     def load_user():
         g.user = None
         if isinstance(request.routing_exception, SecurityError):
-            return "This address is not allowed for this site. See PORTAL_HOSTS in README.md.", 400
+            return "This address is not allowed for this site. Add this address to PORTAL_HOSTS.", 400
         if request.endpoint in ("static", "manifest", "service_worker"):
             return
         uid = session.get("uid")
@@ -366,8 +371,9 @@ def create_app(config=None):
             if "csrf" not in session:
                 session["csrf"] = secrets.token_hex(16)
             return session["csrf"]
-        return {"csrf_token": csrf, "user": g.get("user"), "CLINIC": CLINIC_ROLES,
-                "COURSE_GROUPS": COURSE_GROUPS, "cloud": store.cloud, "STAGES": workflow.STAGES, "stage_choices": workflow.choices, "stage_label": workflow.label,
+        return {"csrf_token": csrf, "user": g.get("user"), "CLINIC": CLINIC_ROLES, "PATIENT": PATIENT_ROLES,
+                "role_name": lambda role: ROLE_NAMES.get(role, str(role).title()),
+                "cloud": store.cloud, "STAGES": workflow.STAGES, "stage_choices": workflow.choices, "stage_label": workflow.label,
                 "ai_status": ai_reader.status}
 
     @app.template_global()
@@ -386,6 +392,7 @@ def create_app(config=None):
                                  kind_name=workflow.NAMES.get)
     app.jinja_env.filters["fullnames"] = workflow.full_names
     app.jinja_env.filters["when"] = when
+    app.jinja_env.filters["flashbad"] = lambda text: bool(re.search(r"could not|cannot|can.t|not allowed|wrong|invalid|incorrect|too many|failed|error|expired|must |choose |enter |missing|already|no longer|not found", str(text), re.I))
     app.jinja_env.filters["softwrap"] = lambda text: Markup(str(escape(str(text or ""))).replace("@", "@<wbr>").replace(".", ".<wbr>"))
     app.jinja_env.filters["fromjson"] = lambda s: json.loads(s or "[]")
 
@@ -402,7 +409,7 @@ def create_app(config=None):
         return wrap
 
     def owned(table, rid):
-        row = one(f"SELECT t.*, u.name patient, u.id_number, u.course, r.name reviewer FROM {table} t "
+        row = one(f"SELECT t.*, u.name patient, u.member_no, r.name reviewer FROM {table} t "
                   "JOIN users u ON u.id=t.user_id LEFT JOIN users r ON r.id=t.reviewer_id WHERE t.id=?", rid)
         private = table == "prescriptions" and row and not row["shared_at"]
         if not row or (row["user_id"] != g.user["id"] and (g.user["role"] not in DESK_ROLES or private)):
@@ -500,26 +507,19 @@ def create_app(config=None):
     def new_account(form, role):
         email = form.get("email", "").strip().lower()
         name = form.get("name", "").strip()[:100]
-        idno = form.get("id_number", "").strip()[:30]
         pw = form.get("password", "")
-        if "@" not in email or not name or not idno:
-            raise ValueError("Fill in your name, ID number and a valid email.")
-        course = form.get("course", "").strip() if role == "student" else ""
-        if role == "student" and course not in COURSES:
-            raise ValueError("Choose your course.")
-        weak = security.password_problem(pw, email, name, idno)
+        if "@" not in email or not name:
+            raise ValueError("Fill in your name and a valid email.")
+        weak = security.password_problem(pw, email, name)
         if weak:
             raise ValueError(weak)
         if one("SELECT 1 FROM users WHERE email=?", email):
             raise ValueError("That email already has an account.")
-        if one("SELECT 1 FROM users WHERE lower(id_number)=lower(?) AND role!='admin'", idno) and role != "admin":
-            raise ValueError("That ID number already has an account. Ask the clinic for help.")
-        uid = run("INSERT INTO users(email,password,name,id_number,role,license,consent_at,created,qr_token,course) "
-                   "VALUES(?,?,?,?,?,?,?,?,?,?)", email, generate_password_hash(pw), name, idno, role,
-                   form.get("license", "").strip()[:40], now() if form.get("consent") else None, now(),
-                   secrets.token_urlsafe(18), course).lastrowid
-        if role in PATIENT_ROLES:
-            helpers.mark_verified(uid)
+        uid = run("INSERT INTO users(email,password,name,member_no,role,license,consent_at,created,qr_token) "
+                  "VALUES(?,?,?,?,?,?,?,?,?)", email, generate_password_hash(pw), name, "", role,
+                  form.get("license", "").strip()[:40], now() if form.get("consent") else None, now(),
+                  secrets.token_urlsafe(18)).lastrowid
+        run("UPDATE users SET member_no=? WHERE id=?", member_number(uid), uid)
         return uid
 
     @app.route("/register", methods=["GET", "POST"])
@@ -531,23 +531,10 @@ def create_app(config=None):
             role = request.form.get("role")
             try:
                 if role not in PATIENT_ROLES:
-                    raise ValueError("Choose student, instructor or staff.")
+                    raise ValueError("Choose whether you are a senior or a family member or caregiver.")
                 if not request.form.get("consent"):
                     raise ValueError("Consent is required under the Data Privacy Act of 2012.")
-                birthdate = None
-                if helpers.records_loaded():
-                    guess = ("id match", request.remote_addr)
-                    if limits.full(guess, 10, 3600):
-                        raise ValueError("Too many details that did not match. Try again in an hour, or ask the clinic.")
-                    if helpers.records_ask_birthdate():
-                        birthdate = request.form.get("birthdate", "")[:10]
-                    if not helpers.record_matches(request.form.get("id_number", "")[:30],
-                                                  request.form.get("name", "").strip()[:100], role, birthdate):
-                        limits.allow(guess, 10, 3600)
-                        raise ValueError(records.NO_MATCH)
                 uid = new_account(request.form, role)
-                if birthdate:
-                    run("UPDATE users SET birthdate=? WHERE id=?", birthdate, uid)
                 log(uid, "Created an account and gave data privacy consent")
                 if helpers.start_email_check(uid, request.form.get("email", "").strip().lower()):
                     flash("Account created. We sent a link to your email. Open it to confirm, then sign in.")
@@ -644,7 +631,7 @@ def create_app(config=None):
 
     helpers = SimpleNamespace(q=q, one=one, run=run, log=log, need=need, now=now, new_account=new_account,
                               clinic_roles=CLINIC_ROLES, patient_roles=PATIENT_ROLES,
-                              limits=limits, courses=COURSES, end_sessions=lambda uid: security.end_sessions(run, uid),
+                              limits=limits, end_sessions=lambda uid: security.end_sessions(run, uid),
                               unlock=lambda email: (security.unblock(run, email), limits.forget(email)),
                               db=db, desk_roles=DESK_ROLES, sign_in=sign_in, confirm_password=confirm_password,
                               owned=owned, listing=listing, save_upload=save_upload, serve=serve, may_submit=may_submit,
@@ -658,7 +645,6 @@ def create_app(config=None):
     twofactor.register(app, helpers)
     passwordreset.register(app, helpers, box)
     emailcheck.register(app, helpers, box)
-    records.register(app, helpers)
     admin_views.register(app, helpers)
     workflow.register(app, helpers)
     eprescription.register(app, helpers, seal, public_url)
@@ -671,11 +657,13 @@ def create_app(config=None):
     reports.register(app, helpers)
     evaluation.register(app, helpers)
     record.register(app, helpers)
+    reminders.register(app, helpers)
     scheduler = maintenance.Scheduler(app, store)
     maintenance.register(app, helpers, box, scheduler)
     app.config["MAINTENANCE_ON"] = not (app.config.get("TESTING") or os.environ.get("PORTAL_NO_SCHEDULER"))
     if app.config["MAINTENANCE_ON"]:
         scheduler.start()
+        reminders.Ticker(app, helpers.reminder_tick).start()
 
     @app.route("/manifest.webmanifest")
     def manifest():
@@ -746,7 +734,7 @@ def main():
     elif os.environ.get("PORTAL_PROXY") == "any":
         proxy = {"trusted_proxy": "*", "trusted_proxy_count": 1,
                  "trusted_proxy_headers": {"x-forwarded-for", "x-forwarded-proto", "x-forwarded-host"}}
-    print(f"DOrCare (DOrSU Health and Wellness) is running at http://{host}:{port}   (Ctrl+C stops it)", flush=True)
+    print(f"Kalinga is running at http://{host}:{port}   (Ctrl+C stops it)", flush=True)
     serve(app, host=host, port=port, threads=8, ident=None, **proxy)
 
 

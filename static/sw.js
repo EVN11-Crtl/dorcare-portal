@@ -1,6 +1,6 @@
 
 
-const CACHE = "dorsu-offline-41";
+const CACHE = "kalinga-offline-48";
 const KEEP = ["/static/offline.html", "/static/style.css", "/static/logo.png"];
 
 self.addEventListener("install", event => {
@@ -16,9 +16,9 @@ self.addEventListener("activate", event => {
 });
 
 self.addEventListener("push", event => {
-  event.waitUntil(self.registration.showNotification("DOrCare", {
+  event.waitUntil(self.registration.showNotification("Kalinga", {
     body: "You have a new update. Open the portal to see it.",
-    icon: "/static/icon-192.png", tag: "dorsu-update", renotify: true,
+    icon: "/static/icon-192.png", tag: "kalinga-update", renotify: true,
   }));
 });
 

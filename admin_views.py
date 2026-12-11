@@ -15,7 +15,7 @@ from workflow import KINDS, NAMES, STAGES
 
 PAGE = 25
 
-ALL = """SELECT s.*, u.name, u.id_number, u.role, u.course FROM (
+ALL = """SELECT s.*, u.name, u.member_no, u.role FROM (
  SELECT 'prescription' kind, id, user_id, 'Prescription photo' title, status, stage, stage_note, edited_at,
   shared_at created, reviewed FROM prescriptions WHERE shared_at IS NOT NULL
  UNION ALL SELECT 'lab', id, user_id, test_type, status, stage, stage_note, NULL, created, reviewed FROM labs
@@ -88,7 +88,7 @@ def register(app, h):
             ("s.kind=?", kind),
             ("substr(s.created,1,10)>=?", a.get("start", "")),
             ("substr(s.created,1,10)<=?", a.get("end", "")),
-            ("(u.name LIKE ? OR u.id_number LIKE ? OR u.course LIKE ? OR s.title LIKE ?)", like(a.get("q", "")))]
+            ("(u.name LIKE ? OR u.member_no LIKE ? OR s.title LIKE ?)", like(a.get("q", "")))]
         base, base_args = where(shared)
         tabs = {s: 0 for s in STAGES}
         for r in h.q(f"SELECT stage, COUNT(*) n FROM ({ALL + base}) GROUP BY stage", *base_args):
@@ -103,7 +103,7 @@ def register(app, h):
         filters = {k: a[k] for k in ("q", "start", "end", "stage", "unopened") if k in a}
         if a.get("format") == "csv":
             h.log(g.user["id"], f"Exported the {NAMES[kind]} list")
-            fields = ("id", "title", "name", "id_number", "role", "course", "stage", "stage_note", "created", "reviewed")
+            fields = ("id", "title", "name", "member_no", "role", "stage", "stage_note", "created", "reviewed")
             return csv_file(NAMES[kind].lower().replace(" ", "-") + ".csv", fields,
                             [[r[f] for f in fields] for r in h.q(sql, *args)])
         total = h.one(f"SELECT COUNT(*) n FROM ({sql})", *args)["n"]
@@ -138,17 +138,17 @@ def register(app, h):
     def activity():
         a = request.args
         clause, args = where([
-            ("(s.name LIKE ? OR s.id_number LIKE ? OR a.name LIKE ? OR l.action LIKE ?)", like(a.get("q", ""))),
+            ("(s.name LIKE ? OR s.member_no LIKE ? OR a.name LIKE ? OR l.action LIKE ?)", like(a.get("q", ""))),
             ("a.role=?", a.get("role", "")),
             ("substr(l.created,1,10)>=?", a.get("start", "")),
             ("substr(l.created,1,10)<=?", a.get("end", ""))])
-        sql = ("SELECT l.*, a.name actor, a.role actor_role, s.name subject, s.id_number FROM logs l "
+        sql = ("SELECT l.*, a.name actor, a.role actor_role, s.name subject, s.member_no FROM logs l "
                "LEFT JOIN users a ON a.id=l.actor_id LEFT JOIN users s ON s.id=l.user_id" + clause +
                (" AND " if clause else " WHERE ") + NOT_PRIVATE +
                " ORDER BY l.id DESC")
         if a.get("format") == "csv":
             h.log(g.user["id"], "Exported the activity log")
-            fields = ("created", "actor", "actor_role", "action", "subject", "id_number", "ip")
+            fields = ("created", "actor", "actor_role", "action", "subject", "member_no", "ip")
             return csv_file("activity.csv", fields, [[r[f] for f in fields] for r in h.q(sql, *args)])
         total = h.one(f"SELECT COUNT(*) n FROM ({sql})", *args)["n"]
         page = page_number()
@@ -172,14 +172,14 @@ def register(app, h):
             return redirect(url_for("admin"))
         a = request.args
         clause, args = where([
-            ("(name LIKE ? OR id_number LIKE ? OR email LIKE ? OR course LIKE ?)", like(a.get("q", ""))),
+            ("(name LIKE ? OR member_no LIKE ? OR email LIKE ?)", like(a.get("q", ""))),
             ("role=?", a.get("role", "")),
             ("(erased_at IS NULL OR erased_at='')", "x"),
             ("active=?", {"active": "1", "disabled": "0"}.get(a.get("state", ""), ""))])
         total = h.one("SELECT COUNT(*) n FROM users" + clause, *args)["n"]
         pages = max((total + 49) // 50, 1)
         page = min(page_number(), pages)
-        users = h.q("SELECT id, name, id_number, role, course, email, active FROM users" + clause +
+        users = h.q("SELECT id, name, member_no, role, email, active FROM users" + clause +
                     " ORDER BY role, name, id LIMIT 50 OFFSET ?", *args, (page - 1) * 50)
         return render_template("admin.html", users=users, roles=h.patient_roles + h.clinic_roles, filters=a,
                                paging={"total": total, "page": page, "pages": pages},
@@ -223,7 +223,7 @@ def register(app, h):
                 flash("Account updated.")
             elif action == "password":
                 new = f.get("password", "")
-                weak = security.password_problem(new, u["email"], u["name"], u["id_number"])
+                weak = security.password_problem(new, u["email"], u["name"])
                 if weak:
                     flash(weak)
                 else:
@@ -235,28 +235,18 @@ def register(app, h):
                     flash("Password reset.")
             elif action == "save":
                 name, email = f.get("name", "").strip()[:100], f.get("email", "").strip().lower()[:200]
-                idno, role = f.get("id_number", "").strip()[:30], f.get("role")
-                if not name or not idno or "@" not in email or role not in h.clinic_roles + h.patient_roles:
-                    flash("Fill in name, ID number, email and role.")
-                elif h.one("SELECT 1 FROM users WHERE id!=? AND (email=? OR (lower(id_number)=lower(?) AND role!='admin'))",
-                           uid, email, idno):
-                    flash("Another account already uses that email or ID number.")
+                role = f.get("role")
+                if not name or "@" not in email or role not in h.clinic_roles + h.patient_roles:
+                    flash("Fill in name, email and role.")
+                elif h.one("SELECT 1 FROM users WHERE id!=? AND email=?", uid, email):
+                    flash("Another account already uses that email.")
                 else:
-                    course = f.get("course", "")
-                    if role != "student":
-                        course = ""
-                    elif course not in h.courses:
-                        course = u["course"]
-                    h.run("UPDATE users SET name=?,email=?,id_number=?,role=?,license=?,course=? WHERE id=?",
-                          name, email, idno, role, f.get("license", "").strip()[:40], course, uid)
+                    h.run("UPDATE users SET name=?,email=?,role=?,license=? WHERE id=?",
+                          name, email, role, f.get("license", "").strip()[:40], uid)
                     h.log(uid, f"Account edited by administrator (role {u['role']} to {role})")
                     if email != u["email"]:
                         h.run("DELETE FROM reset_tokens WHERE user_id=?", uid)
                         h.run("DELETE FROM email_tokens WHERE user_id=?", uid)
-                    if role in h.patient_roles:
-                        h.mark_verified(uid)
-                    else:
-                        h.run("UPDATE users SET verified=0 WHERE id=?", uid)
                     notify.send(h, [uid], "The administrator updated your account details.", url=url_for("account"))
                     flash("Account saved.")
             return redirect(url_for("edit_user", uid=uid))

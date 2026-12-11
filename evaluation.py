@@ -38,4 +38,4 @@ def register(app, h):
                         "" if r["wer"] is None else round(r["wer"] * 100, 1), r["characters"] or "", r["reviewed"] or ""])
         h.log(g.user["id"], "Downloaded the AI accuracy figures")
         return Response(out.getvalue(), mimetype="text/csv",
-                        headers={"Content-Disposition": "attachment; filename=dorcare-ai-accuracy.csv"})
+                        headers={"Content-Disposition": "attachment; filename=kalinga-ai-accuracy.csv"})

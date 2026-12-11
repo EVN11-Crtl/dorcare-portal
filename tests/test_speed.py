@@ -79,11 +79,11 @@ class ShortPageTest(PortalBase):
         self.assertIn("page 2 of 2", self.a.get("/certificates?page=99").get_data(as_text=True))
 
     def test_users_page_comes_in_pages_and_search_still_covers_everyone(self):
-        self.rows("INSERT INTO users(email,password,name,id_number,role,qr_token) VALUES(?,'x',?,?,'student',?)",
+        self.rows("INSERT INTO users(email,password,name,member_no,role,qr_token) VALUES(?,'x',?,?,'senior',?)",
                   [(f"p{n}@t.test", f"Zed {n:03d}", f"Z-{n}", f"q{n}") for n in range(60)])
-        first = self.admin.get("/admin?role=student").get_data(as_text=True)
+        first = self.admin.get("/admin?role=senior").get_data(as_text=True)
         self.assertIn("page 1 of 2", first)
-        self.assertIn("/admin?page=2&amp;role=student", first)
+        self.assertIn("/admin?page=2&amp;role=senior", first)
         self.assertNotIn("Zed 059", first)
         self.assertIn("Zed 059", self.admin.get("/admin?q=Zed+059").get_data(as_text=True))
 

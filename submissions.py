@@ -229,8 +229,7 @@ def register(app, h):
                 token = secrets.token_urlsafe(16)
                 data = json.dumps({
                     "number": f"MC-{clock.today().year}-{rid:05d}", "issued": clock.today().isoformat(),
-                    "patient": row["patient"], "id_number": row["id_number"], "purpose": row["purpose"],
-                    "course": row["course"] or "",
+                    "patient": row["patient"], "member_no": row["member_no"], "purpose": row["purpose"],
                     "findings": remarks, "valid_until": valid, "doctor": g.user["name"],
                     "license": g.user["license"], "signed": sign}, sort_keys=True)
                 signature = whole_user()["signature"] if sign else b""

@@ -5,7 +5,7 @@ from flask import abort, flash, g, redirect, render_template, request, url_for
 import clock
 import notify
 
-AUDIENCES = {"all": "Everyone", "patients": "Patients only (students, instructors, university staff)",
+AUDIENCES = {"all": "Everyone", "patients": "Seniors and caregivers only",
              "staff": "The clinic team only (doctors, nurses, administrators)"}
 SHOWN_ON_HOME = 3
 

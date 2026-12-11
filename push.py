@@ -19,7 +19,7 @@ except ImportError:
     ec = None
 
 log = logging.getLogger("portal.push")
-COOKIE = "dorsu_push"
+COOKIE = "kalinga_push"
 MOST_DEVICES = 10
 SERVICES = ("fcm.googleapis.com", ".push.services.mozilla.com", ".push.apple.com", ".notify.windows.com")
 ORDER = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551

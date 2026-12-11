@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% from "_ui.html" import icon %}{% from "_reminder.html" import fields with context %}{% block title %}Add as Reminder{% endblock %}
+{% block body %}
+<div class="page-head"><div><h1>Add as Reminder</h1><p class="muted">From Prescription Upload #{{ row.id }}{% if user.role == 'admin' %} · {{ owner.name }}{% endif %}</p></div></div>
+<p class="notice {{ 'good' if checked else 'warn' }}">{% if checked %}<b>Checked by the clinic.</b> {% else %}<b>Read by AI.</b> {% endif %}Kalinga filled in the dose and times from the prescription. Please read each one and change anything that is wrong before you save. {% if not checked %}The AI can make mistakes, so check with your doctor or pharmacist.{% endif %}</p>
+<form method="post" class="remscan" data-loading="Saving reminders…"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="count" value="{{ cards|length }}">
+{% for c in cards %}{% set n = loop.index0 %}{% set p = 'i' ~ n ~ '_' %}
+<fieldset class="remitem">
+  <legend>Medicine {{ loop.index }} of {{ cards|length }}</legend>
+  <label class="check bigcheck"><input type="checkbox" name="{{ p }}use" value="1" data-use{% if c.use %} checked{% endif %}><span>Add this medicine as a reminder</span></label>
+  {% if c.unclear %}<p class="notice warn"><b>The AI is not sure about this one.</b> Check the name and the dose very carefully.</p>{% endif %}
+  {% if c.written %}<p class="muted">Written on the prescription: <q>{{ c.written }}</q></p>{% endif %}
+  <div data-itembody>{{ fields(c, p) }}</div>
+</fieldset>
+{% endfor %}
+<div class="actions"><button class="big">Save reminders</button><a class="button secondary big" href="{{ url_for('prescription', rid=row.id) }}">Cancel</a></div>
+</form>
+<script src="{{ url_for('static', filename='reminder-form.js') }}" defer></script>
+{% endblock %}

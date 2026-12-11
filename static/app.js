@@ -16,16 +16,6 @@
     arm();
   }
 
-  document.querySelectorAll("select[name=course]").forEach(select => {
-    const echo = document.createElement("small");
-    echo.className = "echo"; echo.hidden = true; select.after(echo);
-    const show = () => {
-      const text = select.value ? select.options[select.selectedIndex].text : "";
-      echo.textContent = text; echo.hidden = text.length < 22;
-    };
-    select.addEventListener("change", show); show();
-  });
-
   let slow = 0;
   function idle() { clearTimeout(slow); busy.hidden = true; bar.classList.remove("go"); }
   window.addEventListener("pageshow", idle);
@@ -82,18 +72,6 @@
     };
     tick();
   }
-
-  document.querySelectorAll("[data-student-only]").forEach(box => {
-    const role = box.closest("form").querySelector("select[name=role]");
-    const field = box.querySelector("select");
-    const sync = () => {
-      const student = role.value === "student";
-      box.hidden = !student;
-      field.required = student && !role.dataset.saved;
-    };
-    role.addEventListener("change", sync);
-    sync();
-  });
 
   const svg = path => {
     const ns = "http://www.w3.org/2000/svg";
@@ -304,3 +282,37 @@ document.addEventListener("click", (event) => {
   const button = event.target.closest("[data-print]");
   if (button) { event.preventDefault(); window.print(); }
 });
+
+(function () {
+  const layer = document.querySelector("[data-popup]");
+  if (!layer) return;
+  const card = layer.querySelector(".popup");
+  const ok = layer.querySelector("[data-popup-close]");
+  const before = document.activeElement;
+  let timer = 0;
+  const close = () => {
+    clearTimeout(timer);
+    layer.hidden = true;
+    document.removeEventListener("keydown", keys);
+    if (before && before.focus && document.contains(before)) { try { before.focus({ preventScroll: true }); } catch (e) {} }
+  };
+  const keys = (event) => {
+    if (event.key === "Escape" || event.key === "Enter") { event.preventDefault(); close(); }
+    if (event.key === "Tab") { event.preventDefault(); ok.focus(); }
+  };
+  layer.hidden = false;
+  ok.focus({ preventScroll: true });
+  document.addEventListener("keydown", keys);
+  ok.addEventListener("click", close);
+  layer.addEventListener("click", (event) => { if (!card.contains(event.target)) close(); });
+  if (layer.dataset.tone !== "bad") timer = setTimeout(close, 9000);
+})();
+(function () {
+  const toast = document.getElementById("toast");
+  if (!toast) return;
+  let timer = 0;
+  new MutationObserver(() => {
+    clearTimeout(timer);
+    if (!toast.hidden) timer = setTimeout(() => { toast.hidden = true; }, 8000);
+  }).observe(toast, { attributes: true, attributeFilter: ["hidden"] });
+})();

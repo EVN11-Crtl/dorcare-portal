@@ -1,16 +1,62 @@
 {
-  "name": "DOrCare: DOrSU Health and Wellness",
-  "short_name": "DOrCare",
-  "description": "Campus clinic portal of Davao Oriental State University",
+  "name": "Kalinga Elderly Care",
+  "short_name": "Kalinga",
+  "description": "Kalinga Elderly Care. Linked by Care. Medicine reminders, prescriptions and care in one place.",
   "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f4f5fa",
-  "theme_color": "#08225e",
+  "background_color": "#f4f8f8",
+  "theme_color": "#1f6f78",
   "icons": [
-    {"src": "/static/icon-192.png", "sizes": "192x192", "type": "image/png"},
-    {"src": "/static/icon-512.png", "sizes": "512x512", "type": "image/png"},
-    {"src": "/static/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {
+      "src": "/static/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/static/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/static/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "categories": [
+    "health",
+    "medical",
+    "lifestyle"
+  ],
+  "lang": "en",
+  "orientation": "portrait-primary",
+  "shortcuts": [
+    {
+      "name": "Reminders",
+      "short_name": "Reminders",
+      "url": "/reminders",
+      "icons": [
+        {
+          "src": "/static/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "AI Reader",
+      "short_name": "AI Reader",
+      "url": "/prescriptions",
+      "icons": [
+        {
+          "src": "/static/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }

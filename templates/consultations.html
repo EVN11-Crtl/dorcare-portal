@@ -9,7 +9,7 @@
   <div class="actions"><button>Filter</button><a class="button secondary" href="{{ url_for('consultations') }}">Clear</a>{% if user.role in ['admin', 'doctor'] %}<a class="button secondary" data-download href="{{ url_for('consultations', format='csv', **keep) }}">CSV</a>{% endif %}</div>
 </form>{% endif %}
 <table><tr><th>Visit</th>{% if not mine %}<th>Patient</th>{% endif %}<th>Complaint</th><th>Diagnosis</th><th>Medicines</th></tr>
-{% for r in rows %}<tr><td data-label="Visit"><div><a href="{{ url_for('consultation', vid=r.id) }}">#{{ r.id }}</a><span class="sub muted">{{ r.visited|when }}</span></div></td>{% if not mine %}<td data-label="Patient">{{ r.patient }}<span class="sub muted">ID {{ r.id_number }}</span></td>{% endif %}<td data-label="Complaint">{{ r.complaint }}</td><td data-label="Diagnosis">{{ r.diagnosis or '—' }}</td><td data-label="Medicines">{{ r.given or '—' }}</td></tr>
+{% for r in rows %}<tr><td data-label="Visit"><div><a href="{{ url_for('consultation', vid=r.id) }}">#{{ r.id }}</a><span class="sub muted">{{ r.visited|when }}</span></div></td>{% if not mine %}<td data-label="Patient">{{ r.patient }}<span class="sub muted">Member No. {{ r.member_no }}</span></td>{% endif %}<td data-label="Complaint">{{ r.complaint }}</td><td data-label="Diagnosis">{{ r.diagnosis or '—' }}</td><td data-label="Medicines">{{ r.given or '—' }}</td></tr>
 {% else %}<tr><td colspan="{{ 4 if mine else 5 }}">{{ 'No consultations yet.' if mine or not filters else 'Nothing matches.' }}</td></tr>{% endfor %}</table>
 {{ pager('consultations', paging, keep) }}
 {% endblock %}

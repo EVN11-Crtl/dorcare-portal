@@ -1,25 +1,24 @@
-{% extends "base.html" %}{% from "_ui.html" import course_select, pager %}{% block title %}Users{% endblock %}
+{% extends "base.html" %}{% from "_ui.html" import pager %}{% block title %}Users{% endblock %}
 {% block body %}
 <h1>Manage users</h1>
 <details class="card"><summary>Add an account</summary>
 <form method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
 <div class="two">
-<label>Full name <input name="name" required></label><label>ID number <input name="id_number" required></label>
-<label>Role <select name="role"><option>doctor</option><option>nurse</option><option>student</option><option>instructor</option><option>staff</option></select></label>
+<label>Full name <input name="name" required></label>
+<label>Role <select name="role">{% for k in roles %}<option value="{{ k }}">{{ role_name(k) }}</option>{% endfor %}</select></label>
 <label>Email <input type="email" name="email" required></label>
-<label data-student-only>Course (students) {{ course_select(COURSE_GROUPS) }}</label>
 <label>License number (doctors) <input name="license"></label>
 <label>Temporary password <input type="password" name="password" minlength="12" maxlength="128" required autocomplete="new-password"></label>
 </div>
 <button>Create</button></form></details>
 <form class="card filters" method="get">
-  <label>Search <input name="q" value="{{ filters.q }}" placeholder="Name, ID, email or course"></label>
-  <label>Role <select name="role"><option value="">All</option>{% for k in roles %}<option value="{{ k }}"{% if filters.role == k %} selected{% endif %}>{{ k|title }}</option>{% endfor %}</select></label>
+  <label>Search <input name="q" value="{{ filters.q }}" placeholder="Name, member number or email"></label>
+  <label>Role <select name="role"><option value="">All</option>{% for k in roles %}<option value="{{ k }}"{% if filters.role == k %} selected{% endif %}>{{ role_name(k) }}</option>{% endfor %}</select></label>
   <label>State <select name="state"><option value="">All</option>{% for k in ['active','disabled'] %}<option value="{{ k }}"{% if filters.state == k %} selected{% endif %}>{{ k|title }}</option>{% endfor %}</select></label>
   <div class="actions"><button>Filter</button><a class="button secondary" href="{{ url_for('admin') }}">Clear</a></div>
 </form>
-<table><tr><th>Name</th><th>ID number</th><th>Role</th><th>Email</th><th>State</th><th>Manage</th></tr>
-{% for u in users %}<tr><td data-label="Name">{% if u.role != 'admin' %}<a href="{{ url_for('person', uid=u.id) }}">{{ u.name }}</a>{% else %}{{ u.name }}{% endif %}</td><td data-label="ID number">{{ u.id_number }}</td><td data-label="Role"><div>{{ u.role }}{% if u.course %}<span class="sub muted">{{ u.course }}</span>{% endif %}</div></td><td data-label="Email">{{ u.email|softwrap }}</td><td data-label="State"><span class="tag {{ 'verified' if u.active else 'rejected' }}">{{ 'active' if u.active else 'disabled' }}</span></td><td data-label="Manage">{% if u.role != 'admin' %}<a href="{{ url_for('edit_user', uid=u.id) }}">Edit</a>{% else %}—{% endif %}</td></tr>
+<table><tr><th>Name</th><th>Member No.</th><th>Role</th><th>Email</th><th>State</th><th>Manage</th></tr>
+{% for u in users %}<tr><td data-label="Name">{% if u.role != 'admin' %}<a href="{{ url_for('person', uid=u.id) }}">{{ u.name }}</a>{% else %}{{ u.name }}{% endif %}</td><td data-label="Member No.">{{ u.member_no }}</td><td data-label="Role">{{ role_name(u.role) }}</td><td data-label="Email">{{ u.email|softwrap }}</td><td data-label="State"><span class="tag {{ 'verified' if u.active else 'rejected' }}">{{ 'active' if u.active else 'disabled' }}</span></td><td data-label="Manage">{% if u.role != 'admin' %}<a href="{{ url_for('edit_user', uid=u.id) }}">Edit</a>{% else %}—{% endif %}</td></tr>
 {% else %}<tr><td colspan="6">No users match.</td></tr>{% endfor %}</table>
 {{ pager('admin', paging, keep) }}
 {% endblock %}

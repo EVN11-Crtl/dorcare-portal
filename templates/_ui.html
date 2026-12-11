@@ -21,6 +21,7 @@
 {%- elif name == 'pill' %}<path d="M10.5 3.5l10 10a4.2 4.2 0 01-6 6l-10-10a4.2 4.2 0 016-6zM8 11l5 5"/>
 {%- elif name == 'megaphone' %}<path d="M3 10v4h4l8 5V5L7 10zM18 9a4 4 0 010 6"/>
 {%- elif name == 'alert' %}<path d="M12 3l10 18H2zM12 10v5M12 18h.01"/>
+{%- elif name == 'alarm' %}<circle cx="12" cy="13" r="7"/><path d="M12 9v4l2.5 2M5 4L2.5 6.5M19 4l2.5 2.5"/>
 {%- elif name == 'shield' %}<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6zM9 12l2 2 4-4"/>
 {%- endif %}</svg>
 {%- endmacro %}
@@ -67,9 +68,5 @@
 {% if r.stage == 'wrong' %}<p class="notice bad"><b>{{ 'Wrong prescription.' if kind == 'prescription' else 'Wrong submission.' }}</b> {{ r.stage_note or 'Please ask the clinic what to correct.' }}</p>
 {% elif r.stage_note %}<p class="notice"><b>Note from the clinic:</b> {{ r.stage_note }}</p>{% endif %}
 {% endmacro %}
-
-{% macro course_select(groups, chosen='', blank='Choose a course') -%}
-<select name="course">{% if not chosen %}<option value="">{{ blank }}</option>{% elif chosen not in groups|map(attribute=1)|sum(start=[]) %}<option value="">{{ chosen }}</option>{% endif %}{% for heading, names in groups %}<optgroup label="{{ heading }}">{% for c in names %}<option{% if c == chosen %} selected{% endif %}>{{ c }}</option>{% endfor %}</optgroup>{% endfor %}</select>
-{%- endmacro %}
 
 {% macro pager(endpoint, p, keep={}) %}{% if p.pages > 1 %}<p class="pager"><span class="muted">{{ p.total }} found · page {{ p.page }} of {{ p.pages }}</span>{% if p.page > 1 %}<a class="button secondary small" href="{{ url_for(endpoint, page=p.page-1, **keep) }}">Previous</a>{% endif %}{% if p.page < p.pages %}<a class="button secondary small" href="{{ url_for(endpoint, page=p.page+1, **keep) }}">Next</a>{% endif %}</p>{% endif %}{% endmacro %}

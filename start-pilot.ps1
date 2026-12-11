@@ -16,7 +16,7 @@ if (-not (Test-Path (Join-Path $env:PORTAL_DATA "portal.db"))) {
     & $py -m flask --app app create-admin
 }
 
-$log = Join-Path $env:TEMP "dorsu-tunnel.log"
+$log = Join-Path $env:TEMP "kalinga-tunnel.log"
 Remove-Item $log -ErrorAction SilentlyContinue
 $tunnel = Start-Process cloudflared -ArgumentList "tunnel --no-autoupdate --url http://127.0.0.1:5000" `
     -RedirectStandardError $log -WindowStyle Hidden -PassThru

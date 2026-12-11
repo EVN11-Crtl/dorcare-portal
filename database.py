@@ -12,7 +12,7 @@ SCHEMA_FILE = os.path.join(HERE, "supabase", "schema.sql")
 SETTING = "PORTAL_DATABASE_URL"
 NUMBERED = {"users", "labs", "prescriptions", "certs", "logs", "attendance", "revisions",
             "notifications", "chats", "chat_messages", "erx", "visits", "medicines", "dispenses",
-            "announcements", "problem_reports"}
+            "announcements", "problem_reports", "reminders", "reminder_doses"}
 
 
 INDEXES = (
@@ -29,7 +29,7 @@ INDEXES = (
     ("sessions_for", "sessions(user_id)"),
     ("attendance_for", "attendance(user_id)"),
     ("attendance_day", "attendance((substr(time_in,1,10)))"),
-    ("users_idno", "users((lower(id_number)))"),
+    ("users_member_no", "users((lower(member_no)))"),
     ("revisions_for", "revisions(prescription_id)"),
     ("push_subs_for", "push_subs(user_id)"),
     ("erx_doctor", "erx(doctor_id)"),
@@ -55,6 +55,14 @@ INDEXES = (
     ("dispenses_by", "dispenses(by_id)"),
     ("stock_log_by", "stock_log(by_id)"),
     ("announcements_author", "announcements(author_id)"),
+    ("reminders_for", "reminders(user_id, active)"),
+    ("reminders_by", "reminders(created_by)"),
+    ("reminders_rx", "reminders(prescription_id)"),
+    ("reminder_doses_for", "reminder_doses(reminder_id)"),
+    ("reminder_doses_user", "reminder_doses(user_id, due_at)"),
+    ("reminder_doses_status", "reminder_doses(status, due_at)"),
+    ("reminder_doses_asker", "reminder_doses(asked_by)"),
+    ("reminder_doses_answerer", "reminder_doses(answered_by)"),
 )
 
 
@@ -245,7 +253,7 @@ class Database:
         con = self.connect()
         try:
             with con.raw.transaction():
-                new = con.execute("INSERT INTO users(email,password,name,id_number,role,photo) VALUES(?,?,?,?,?,?)",
+                new = con.execute("INSERT INTO users(email,password,name,member_no,role,photo) VALUES(?,?,?,?,?,?)",
                                   ("check@example.invalid", "x", "O'Brien 100% \\ test", "CHECK", "check",
                                    b"\x00\x01\xff")).lastrowid
                 row = con.execute("SELECT * FROM users WHERE id=? AND name LIKE ? AND julianday(?)>0",

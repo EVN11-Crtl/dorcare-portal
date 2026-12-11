@@ -33,11 +33,11 @@ def forget():
     g.pop("unread", None)
 
 
-def send(h, recipients, text, kind=None, rid=None, url=None, new=False):
+def send(h, recipients, text, kind=None, rid=None, url=None, new=False, include_self=False):
     url = url or url_for(ENDPOINTS[kind], rid=rid)
     actor = g.user["id"] if g.get("user") else None
     forget()
-    others = [uid for uid in recipients if uid != actor]
+    others = list(dict.fromkeys(recipients)) if include_self else [uid for uid in recipients if uid != actor]
     for at in range(0, len(others), 100):
         group, stamp = others[at:at + 100], h.now()
         h.run(COLUMNS + ",".join([ONE_ROW] * len(group)),

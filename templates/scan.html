@@ -11,8 +11,8 @@
   </section>
   <div>
     <form class="card" method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <h2>Handheld scanner or ID number</h2>
-      <label>Scan into this box, or type the ID number <input name="code" autofocus autocomplete="off" required></label>
+      <h2>Handheld scanner or member number</h2>
+      <label>Scan into this box, or type the member number <input name="code" autofocus autocomplete="off" required></label>
       <button>Find person</button></form>
     <form class="card" method="post" enctype="multipart/form-data"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
       <h2>Photo of a QR code</h2>

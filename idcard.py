@@ -7,9 +7,16 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 from certificates import qr_image
+from settings import ROLE_NAMES
 
-PREFIX = "DORSU-ID:"
+PREFIX = "KALINGA-ID:"
 LOGO = Path(__file__).with_name("static") / "logo.png"
+LOGO_DARK = Path(__file__).with_name("static") / "logo-dark.png"
+
+
+def seal_mark(size):
+    with Image.open(LOGO_DARK) as seal:
+        return seal.convert("RGBA").resize((size, size), Image.LANCZOS)
 
 
 @functools.lru_cache(maxsize=64)
@@ -31,7 +38,7 @@ def qr_png(token):
 
 
 WIDTH, HEIGHT = 720, 920
-GOLD, DEEP, LIGHT = (255, 204, 0), (10, 34, 96), (22, 76, 184)
+GOLD, DEEP, LIGHT = (224, 169, 59), (23, 86, 94), (31, 111, 120)
 
 
 def card_image(user):
@@ -42,20 +49,19 @@ def card_image(user):
     d = ImageDraw.Draw(card, "RGBA")
     d.ellipse((520, -120, 840, 200), outline=(255, 255, 255, 20), width=46)
 
-    with Image.open(LOGO) as seal:
-        seal = seal.convert("RGBA").resize((112, 112), Image.LANCZOS)
+    seal = seal_mark(112)
     card.paste(seal, (32, 28), seal)
-    d.text((164, 66), "DOrSU Clinic ID", font=font(34, True), fill="white", anchor="lm")
-    d.text((164, 108), "Health Services Unit", font=font(24), fill=(255, 255, 255, 190), anchor="lm")
+    d.text((164, 66), "Kalinga ID", font=font(34, True), fill="white", anchor="lm")
+    d.text((164, 108), "Kalinga  ·  Linked by Care", font=font(24), fill=(255, 255, 255, 190), anchor="lm")
     d.line((40, 150, WIDTH - 40, 150), fill=(255, 255, 255, 50), width=2)
 
     size = 132
     if user["photo"]:
         face = ImageOps.fit(Image.open(io.BytesIO(user["photo"])).convert("RGB"), (size, size))
     else:
-        face = Image.new("RGB", (size, size), (232, 238, 251))
+        face = Image.new("RGB", (size, size), (226, 238, 240))
         ImageDraw.Draw(face).text((size // 2, size // 2), (user["name"][:1] or "?").upper(),
-                                  font=font(66, True), fill=(11, 63, 168), anchor="mm")
+                                  font=font(66, True), fill=(31, 111, 120), anchor="mm")
     circle = Image.new("L", (size * 4, size * 4), 0)
     ImageDraw.Draw(circle).ellipse((0, 0, size * 4 - 1, size * 4 - 1), fill=255)
     card.paste(face, (40, 176), circle.resize((size, size), Image.LANCZOS))
@@ -69,10 +75,8 @@ def card_image(user):
         d.text((200, y), text, font=font(points, bold), fill=fill, anchor="lm")
 
     line(user["name"], 212, 36, True)
-    line(f"{user['role'].title()}  ·  ID {user['id_number']}", 256, 25, fill=(255, 255, 255, 220))
-    study = user["course"] or user["department"]
-    if study:
-        line(study, 292, 23, fill=(255, 255, 255, 200))
+    line(f"{ROLE_NAMES.get(user['role'], user['role'].title())}  ·  No. {user['member_no']}", 256, 25,
+         fill=(255, 255, 255, 220))
 
     left, top, tile = 130, 370, 460
     d.rounded_rectangle((left, top, left + tile, top + tile), radius=32, fill="white")

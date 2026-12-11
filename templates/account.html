@@ -1,11 +1,11 @@
-{% extends "base.html" %}{% from "_ui.html" import course_select %}{% block title %}Account{% endblock %}
+{% extends "base.html" %}{% block title %}Account{% endblock %}
 {% block head %}<script src="{{ url_for('static', filename='push.js') }}" defer></script>{% endblock %}
 {% block body %}
 <h1>Account</h1>
 <div class="split account">
 <div>
   {% if user.role != 'admin' %}
-  <img class="idimage" loading="lazy" decoding="async" src="{{ url_for('my_card') }}" width="720" height="920" alt="Clinic ID card of {{ user.name }}, ID {{ user.id_number }}, with QR code">
+  <img class="idimage" loading="lazy" decoding="async" src="{{ url_for('my_card') }}" width="720" height="920" alt="Member ID card of {{ user.name }}, No. {{ user.member_no }}, with QR code">
   <div class="actions"><a class="button" data-download href="{{ url_for('my_card', download=1) }}">Download image</a>
   <a class="button secondary" data-download href="{{ url_for('my_card_pdf') }}">Download PDF</a></div>
   <p class="muted">Your QR ID is issued once and does not change. Keep it private.</p>
@@ -19,11 +19,9 @@
 <div>
   <form class="card" method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <h2>Personal information</h2>
-    <label>Full name <input name="name" value="{{ user.name }}" required{% if user.verified %} readonly{% endif %}></label>
-    {% if user.verified %}<p class="muted"><span class="tag verified">ID matched</span> Your ID number and name match the university's list. Ask the clinic to change your name.</p>{% endif %}
-    <label>ID number <input value="{{ user.id_number }}" disabled></label>
-    <p class="muted">Your ID number and role identify you. Ask the clinic if they are wrong.</p>
-    {% if user.role == 'student' %}<label>Course {{ course_select(COURSE_GROUPS, user.course, 'Choose your course') }}</label>{% endif %}
+    <label>Full name <input name="name" value="{{ user.name }}" required></label>
+    <label>Member number <input value="{{ user.member_no }}" disabled></label>
+    <p class="muted">Your member number is given to you when you sign up. It never changes.</p>
     <label>Email <input type="email" name="email" value="{{ user.email }}" required></label>
     <label>Current password (only to change email) <input type="password" name="current" autocomplete="current-password"></label>
     <div class="two">
@@ -32,7 +30,6 @@
       <label>Sex <select name="sex">{% for v in ['', 'Female', 'Male'] %}<option value="{{ v }}"{% if user.sex == v %} selected{% endif %}>{{ v or 'Prefer not to say' }}</option>{% endfor %}</select></label>
       <label>Blood type <select name="blood_type">{% for v in ['', 'A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'] %}<option value="{{ v }}"{% if user.blood_type == v %} selected{% endif %}>{{ v or 'Unknown' }}</option>{% endfor %}</select></label>
     </div>
-    <label>{{ 'Faculty or section (optional)' if user.role == 'student' else 'Department' }} <input name="department" value="{{ user.department }}"></label>
     <label>Address <input name="address" value="{{ user.address }}"></label>
     <label>Allergies <textarea name="allergies" rows="2">{{ user.allergies }}</textarea></label>
     <div class="two">
@@ -63,7 +60,7 @@
       {% elif user.email_alerts %}<input type="hidden" name="email_alerts" value="1">{% endif %}
       {% if sms_ready %}<label class="check"><input type="checkbox" name="sms_alerts" value="1"{% if user.sms_alerts %} checked{% endif %}> Text my mobile number{{ ' ' ~ user.phone if user.phone }}</label>
       {% elif user.sms_alerts %}<input type="hidden" name="sms_alerts" value="1">{% endif %}
-      <p class="muted">Messages are sent through {{ 'an email provider' if email_ready }}{{ ' and ' if email_ready and sms_ready }}{{ 'an SMS provider (Semaphore)' if sms_ready }}, outside the university.</p>
+      <p class="muted">Messages are sent through {{ 'an email provider' if email_ready }}{{ ' and ' if email_ready and sms_ready }}{{ 'an SMS provider (Semaphore)' if sms_ready }}, outside Kalinga.</p>
       <button name="action" value="alerts">Save alert settings</button>
     {% else %}
       <p class="muted">Email and text alerts are not set up on this portal. New items still show on the bell.</p>

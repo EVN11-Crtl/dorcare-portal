@@ -18,7 +18,6 @@ from settings import DESK_ROLES, LISTED, PROFILE
 def register(app, h):
     q, one, run, log, need, now = h.q, h.one, h.run, h.log, h.need, h.now
     box, limits, confirm_password, whole_user = h.box, h.limits, h.confirm_password, h.whole_user
-    COURSES = h.courses
     def account_changed(what):
         if g.user["role"] != "admin":
             notify.send(h, notify.admins(h), f"{g.user['name']} updated {what}",
@@ -32,7 +31,7 @@ def register(app, h):
             if action == "password":
                 new = form.get("new", "")
                 refused = confirm_password(form.get("current", ""))
-                weak = security.password_problem(new, g.user["email"], g.user["name"], g.user["id_number"])
+                weak = security.password_problem(new, g.user["email"], g.user["name"])
                 if refused:
                     flash("Current password is wrong." if refused == "wrong" else refused)
                 elif weak:
@@ -45,8 +44,6 @@ def register(app, h):
                     flash("Password changed. Other devices have been signed out.")
             elif action == "profile":
                 name = form.get("name", "").strip()[:100]
-                if g.user["verified"]:
-                    name = g.user["name"]
                 email = form.get("email", "").strip().lower()[:200]
                 refused = confirm_password(form.get("current", "")) if email != g.user["email"] else ""
                 if not name or "@" not in email:
@@ -59,11 +56,8 @@ def register(app, h):
                     flash("That email already has an account.")
                 else:
                     values = [form.get(c, "").strip()[:n] for c, n in PROFILE.items()]
-                    course = form.get("course", "")
-                    if g.user["role"] != "student" or course not in COURSES:
-                        course = g.user["course"]
-                    run(f"UPDATE users SET name=?,email=?,course=?,{','.join(c + '=?' for c in PROFILE)} WHERE id=?",
-                        name, email, course, *values, uid)
+                    run(f"UPDATE users SET name=?,email=?,{','.join(c + '=?' for c in PROFILE)} WHERE id=?",
+                        name, email, *values, uid)
                     log(uid, "Updated personal information")
                     if email != g.user["email"]:
                         run("DELETE FROM reset_tokens WHERE user_id=?", uid)
@@ -108,13 +102,13 @@ def register(app, h):
     @need()
     def my_card():
         return send_file(idcard.card_png(whole_user()), mimetype="image/png",
-                         as_attachment="download" in request.args, download_name="dorsu-clinic-id.png")
+                         as_attachment="download" in request.args, download_name="kalinga-member-id.png")
 
     @app.route("/id/card.pdf")
     @need()
     def my_card_pdf():
         return send_file(idcard.card_pdf(whole_user()), mimetype="application/pdf", as_attachment=True,
-                         download_name="dorsu-clinic-id.pdf")
+                         download_name="kalinga-member-id.pdf")
 
     @app.route("/photo/<int:uid>")
     @need()
@@ -136,7 +130,7 @@ def register(app, h):
         code = code.strip()
         if code.startswith(idcard.PREFIX):
             return one("SELECT * FROM users WHERE qr_token=?", code[len(idcard.PREFIX):])
-        return one("SELECT * FROM users WHERE lower(id_number)=lower(?) AND role!='admin'", code)
+        return one("SELECT * FROM users WHERE lower(member_no)=lower(?) AND role!='admin'", code)
 
     @app.route("/scan", methods=["GET", "POST"])
     @need(*DESK_ROLES)
@@ -206,13 +200,13 @@ def register(app, h):
     @need(*DESK_ROLES)
     def attendance():
         day = request.args.get("day") or clock.today().isoformat()
-        rows = q("SELECT a.*, u.name, u.id_number, u.role, u.course FROM attendance a JOIN users u ON u.id=a.user_id "
+        rows = q("SELECT a.*, u.name, u.member_no, u.role FROM attendance a JOIN users u ON u.id=a.user_id "
                  "WHERE substr(a.time_in,1,10)=? ORDER BY a.id DESC", day)
         if request.args.get("format") == "csv":
-            fields = ("name", "id_number", "role", "course", "purpose", "time_in", "time_out")
+            fields = ("name", "member_no", "role", "purpose", "time_in", "time_out")
             log(g.user["id"], "Exported the attendance list")
             return admin_views.csv_file("attendance.csv",
-                                        ["Name", "ID number", "Role", "Course", "Purpose", "Time in", "Time out"],
+                                        ["Name", "Member number", "Role", "Purpose", "Time in", "Time out"],
                                         [[r[f] for f in fields] for r in rows])
         return render_template("attendance.html", rows=rows, day=day)
 

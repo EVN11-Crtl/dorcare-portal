@@ -1,4 +1,4 @@
-{% extends "base.html" %}{% from "_ui.html" import badge, status_card, patient_notice, medicine_card %}{% block title %}Prescription Upload #{{ r.id }}{% endblock %}
+{% extends "base.html" %}{% from "_ui.html" import badge, status_card, patient_notice, medicine_card %}{% from "_reminder.html" import add_bar with context %}{% block title %}Prescription Upload #{{ r.id }}{% endblock %}
 {% block head %}{% if r.ai_state == 'running' %}<noscript><meta http-equiv="refresh" content="5"></noscript>{% endif %}{% endblock %}
 {% block body %}
 {% set clinic = user.role in CLINIC %}{% set staff = clinic or user.role == 'admin' %}
@@ -77,16 +77,19 @@
       {% endif %}
     </div>
     </form>
+    {% if user.role == 'admin' and (items or draft) %}{{ add_bar(r, r.user_id != user.id) }}{% endif %}
 
   {% elif r.status == 'verified' and r.stage == 'completed' %}
     <p class="notice good">Checked{% if r.edited_at %} and corrected{% endif %} by {{ r.reviewer }} on {{ r.reviewed|when }}.</p>
     {% if not items %}<p class="card">No medicines are listed. Ask the clinic about this prescription.</p>{% endif %}
     {% for i in items %}{{ medicine_card(i) }}{% endfor %}
+    {% if items and (r.user_id == user.id or user.role == 'admin') %}{{ add_bar(r, r.user_id != user.id) }}{% endif %}
     {% if r.note %}<div class="card"><h2>Clinic feedback</h2><p class="pre">{{ r.note }}</p></div>{% endif %}
 
   {% elif staff %}
     <p class="notice">A nurse or doctor has already reviewed this, so only they can change the medicines.</p>
     {% for i in items %}{{ medicine_card(i) }}{% else %}<p class="card">No medicines listed.</p>{% endfor %}
+    {% if items and user.role == 'admin' %}{{ add_bar(r, r.user_id != user.id) }}{% endif %}
     {% if r.note %}<div class="card"><h2>Feedback</h2><p class="pre">{{ r.note }}</p></div>{% endif %}
 
   {% elif r.stage == 'wrong' %}
@@ -103,6 +106,7 @@
     {% for i in (items if office else draft) %}{% if not office and unreadable(i) %}<div class="card medicine"><h2>A medicine that could not be read</h2><p class="alert">⚠ The AI could not read this one clearly, so it is not showing a guess. Do not take it until the clinic or a pharmacist has read it.{% if not r.shared_at %} Press <b>Share with Clinic for Verification</b>.{% endif %}</p></div>
     {% else %}{{ medicine_card(i, true) }}{% endif %}
     {% else %}<p class="card">No medicine could be picked out. Ask the clinic about this photo.</p>{% endfor %}
+    {% if (r.user_id == user.id or user.role == 'admin') and (items if office else draft) %}{{ add_bar(r, r.user_id != user.id) }}{% endif %}
     {% endif %}
     {% if r.note %}<div class="card"><h2>Note from the clinic</h2><p class="pre">{{ r.note }}</p></div>{% endif %}
   {% elif r.stage == 'completed' %}

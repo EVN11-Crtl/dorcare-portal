@@ -59,7 +59,7 @@ def register(app, h):
     @app.route("/people/<int:uid>/record")
     @h.need(*h.desk_roles)
     def person_record(uid):
-        p = h.one("SELECT id, name, id_number, role, course, birthdate, sex, blood_type, allergies, emergency_name, "
+        p = h.one("SELECT id, name, member_no, role, birthdate, sex, blood_type, allergies, emergency_name, "
                   "emergency_phone, phone, active FROM users WHERE id=? AND role IN (%s)" %
                   ",".join("?" * len(h.patient_roles)), uid, *h.patient_roles)
         if not p:
@@ -70,6 +70,6 @@ def register(app, h):
     @app.route("/record")
     @h.need(*h.patient_roles)
     def my_record():
-        p = h.one("SELECT id, name, id_number, role, course, birthdate, sex, blood_type, allergies, emergency_name, "
+        p = h.one("SELECT id, name, member_no, role, birthdate, sex, blood_type, allergies, emergency_name, "
                   "emergency_phone, phone, active FROM users WHERE id=?", g.user["id"])
         return render_template("record.html", p=p, own=True, events=build(g.user["id"], True), s=summary(g.user["id"]))

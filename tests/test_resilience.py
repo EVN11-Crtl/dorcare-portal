@@ -193,7 +193,7 @@ class StrangeInput(test_portal.PortalBase):
     WEIRD = ["", " ", "0", "-1", "9" * 400, "x" * 5000, "\x00", "a\x00b", "<script>alert(1)</script>",
              "' OR 1=1 --", "%s%s%n", "{{7*7}}", "‮\u0000�", "😀" * 200, "../../etc/passwd",
              "2026-13-45", "NaN", "1e999", "\n\r\n", "true", "[]", "{}"]
-    FIELDS = ("email", "password", "name", "id_number", "role", "course", "license", "purpose", "note",
+    FIELDS = ("email", "password", "name", "member_no", "role", "license", "purpose", "note",
               "test_type", "stage", "action", "q", "page", "body", "message", "code", "token", "phone",
               "year", "date", "from", "to", "dosage", "medicine", "quantity", "title", "comment", "status")
 
@@ -215,7 +215,7 @@ class StrangeInput(test_portal.PortalBase):
         self.post(self.a, "/certificates", purpose="Trip")
         self.post(self.a, "/chat/request")
         bad, tried = [], 0
-        for who, name in ((self.a, "student"), (self.doc, "doctor"), (self.admin, "admin"),
+        for who, name in ((self.a, "senior"), (self.doc, "doctor"), (self.admin, "admin"),
                           (self.app.test_client(), "visitor")):
             for rule in self.rules():
                 for number in (1, 999999999999):
@@ -228,7 +228,7 @@ class StrangeInput(test_portal.PortalBase):
                         if r.status_code >= 500:
                             bad.append((name, url, repr(weird)[:30], r.status_code))
                     if not self.signed_in(who) and name != "visitor":
-                        who = self.login({"student": "a@t.test", "doctor": "doc@t.test",
+                        who = self.login({"senior": "a@t.test", "doctor": "doc@t.test",
                                           "admin": "admin@t.test"}[name])
         self.assertGreater(tried, 500)
         self.assertEqual(bad, [], f"{len(bad)} crashes, e.g. {bad[:5]}")

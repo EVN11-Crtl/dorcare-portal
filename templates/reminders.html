@@ -1,0 +1,33 @@
+{% extends "base.html" %}{% from "_ui.html" import icon %}{% from "_reminder.html" import today_row with context %}{% block title %}Reminders{% endblock %}
+{% block body %}
+<div class="page-head"><div><h1>My Reminders</h1><p class="muted">Kalinga rings when it is time to take your medicine.</p></div>
+<div class="actions"><a class="button" href="{{ url_for('reminder_new') }}">{{ icon('alarm') }} Add a reminder</a><a class="button secondary" href="{{ url_for('prescriptions') }}">{{ icon('scan') }} Scan a prescription</a></div></div>
+
+<section class="card soundcard" data-soundcard hidden>
+  <div><h2>Alarm sound on this device</h2><p class="muted">Keep Kalinga open on your phone or computer and turn the sound up. Kalinga also sends a notification.</p></div>
+  <div class="actions"><button type="button" class="secondary" data-sound-toggle>Sound is on</button><button type="button" class="secondary" data-sound-test>Hear the alarm</button></div>
+</section>
+
+<h2>Today</h2>
+{% if items %}<ul class="doselist card">{% for i in items %}{{ today_row(i, false, '/reminders') }}{% endfor %}</ul>
+{% else %}<p class="card quiet">Nothing to take today. Add a reminder, or scan a prescription and let Kalinga fill it in.</p>{% endif %}
+
+<h2>All my reminders</h2>
+{% for r in mine %}
+<article class="card remcard{% if not r.active %} paused{% endif %}">
+  <div class="card-head"><h3>{{ r.medicine }}{% if r.dosage %} {{ r.dosage }}{% endif %}</h3>
+    {% if not r.active %}<span class="tag pending">Paused</span>{% elif r.source == 'scan' %}<span class="tag good">From a prescription</span>{% elif r.source == 'admin' %}<span class="tag good">Set by the clinic</span>{% endif %}</div>
+  <p class="remsentence">{{ describe(r) }}</p>
+  {% if r.instructions %}<p class="muted">Note: {{ r.instructions }}</p>{% endif %}
+  <div class="actions">
+    <a class="button secondary small" href="{{ url_for('reminder_edit', rid=r.id) }}">Edit</a>
+    <form method="post" action="{{ url_for('reminder_change', rid=r.id, action='resume' if not r.active else 'pause') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="secondary small">{{ 'Turn on' if not r.active else 'Pause' }}</button></form>
+    <form method="post" action="{{ url_for('reminder_change', rid=r.id, action='delete') }}" data-confirm="Delete this reminder? Its history is deleted too."><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="secondary small danger">Delete</button></form>
+  </div>
+</article>
+{% else %}<section class="card empty"><h2>No reminders yet</h2><p>Add the medicines you take so you never miss a dose. The easiest way is to scan your prescription.</p><div class="actions"><a class="button" href="{{ url_for('reminder_new') }}">Add a reminder</a><a class="button secondary" href="{{ url_for('prescriptions') }}">Scan a prescription</a></div></section>{% endfor %}
+
+{% if recent %}<h2>Recent doses</h2>
+<table class="records"><tr><th>When</th><th>Medicine</th><th>What happened</th></tr>
+{% for d in recent %}<tr><td data-label="When">{{ d.due_at|when }}</td><td data-label="Medicine">{{ d.medicine }}{% if d.dosage %} {{ d.dosage }}{% endif %}</td><td data-label="What happened">{% set s = d.status %}<span class="tag dose-{{ s }}">{{ {'taken':'Taken','skipped':'Skipped','missed':'Missed','due':'Waiting'}.get(s, s) }}</span></td></tr>{% endfor %}</table>{% endif %}
+{% endblock %}

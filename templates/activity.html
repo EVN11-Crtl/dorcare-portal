@@ -3,7 +3,7 @@
 <h1>Activity log</h1>
 <form class="card filters" method="get">
   <label>Search <input name="q" value="{{ filters.q }}" placeholder="Person, ID or action"></label>
-  <label>Done by <select name="role"><option value="">Anyone</option>{% for k in ['admin','doctor','nurse','student','instructor','staff'] %}<option value="{{ k }}"{% if filters.role == k %} selected{% endif %}>{{ k|title }}</option>{% endfor %}</select></label>
+  <label>Done by <select name="role"><option value="">Anyone</option>{% for k in ['admin','doctor','nurse','senior','caregiver'] %}<option value="{{ k }}"{% if filters.role == k %} selected{% endif %}>{{ role_name(k) }}</option>{% endfor %}</select></label>
   <label>From <input type="date" name="start" value="{{ filters.start }}"></label>
   <label>To <input type="date" name="end" value="{{ filters.end }}"></label>
   <div class="actions"><button>Filter</button><a class="button secondary" href="{{ url_for('activity') }}">Clear</a><a class="button secondary" data-download href="{{ url_for('activity', format='csv', **filters) }}">CSV</a></div>

@@ -42,7 +42,7 @@ def typed_items(form):
 
 def body(data):
     width = A4[0] - 120
-    texts = [(False, f"Patient: {data['patient']}    ID No. {data['id_number']}"),
+    texts = [(False, f"Patient: {data['patient']}    Member No. {data['member_no']}"),
              (False, "    ".join(f"{label}: {data[key]}" for label, key in (("Age", "age"), ("Sex", "sex"))
                                  if data[key] != "")),
              (False, "Allergies on record: " + (data["allergies"] or "none recorded")), (False, " "), (True, "Rx")]
@@ -67,9 +67,9 @@ def build_pdf(data, signature_png, verify_url, cancelled):
     c.setTitle("e-Prescription " + data["number"])
     certificates.draw_logo(c, h)
     c.setFont("Helvetica-Bold", 13)
-    c.drawCentredString(w / 2, h - 70, "DAVAO ORIENTAL STATE UNIVERSITY")
+    c.drawCentredString(w / 2, h - 70, "KALINGA")
     c.setFont("Helvetica", 11)
-    c.drawCentredString(w / 2, h - 86, "Health Services Unit, Mati City, Davao Oriental")
+    c.drawCentredString(w / 2, h - 86, "Kalinga Health Team  ·  Linked by Care")
     c.line(60, h - 100, w - 60, h - 100)
     c.setFont("Helvetica-Bold", 18)
     c.drawCentredString(w / 2, h - 130, "PRESCRIPTION")
@@ -85,7 +85,7 @@ def build_pdf(data, signature_png, verify_url, cancelled):
                     preserveAspectRatio=True, mask="auto")
     else:
         c.setFont("Helvetica", 8)
-        c.drawCentredString(w - 155, 118, "Issued through the DOrSU Health and Wellness portal")
+        c.drawCentredString(w - 155, 118, "Issued through the Kalinga portal")
     c.line(w - 250, 172, w - 60, 172)
     c.setFont("Helvetica-Bold", 11)
     c.drawCentredString(w - 155, 157, data["doctor"])
@@ -110,7 +110,7 @@ def build_pdf(data, signature_png, verify_url, cancelled):
 
 
 PNG_W = 900
-NAVY, BLUE, INK, GREY = (10, 34, 96), (22, 76, 184), (20, 28, 56), (95, 107, 140)
+NAVY, BLUE, INK, GREY = (31, 111, 120), (31, 111, 120), (22, 38, 44), (96, 112, 118)
 
 
 def build_png(data, signature_png, verify_url, cancelled):
@@ -128,7 +128,7 @@ def build_png(data, signature_png, verify_url, cancelled):
                 line = trial
         return lines + [line] if line else lines
 
-    rows = [("Patient", f"{data['patient']}   ID No. {data['id_number']}")]
+    rows = [("Patient", f"{data['patient']}   Member No. {data['member_no']}")]
     rows.append(("Age / Sex", "   ".join(str(data[k]) for k in ("age", "sex") if data[k] != "") or "-"))
     rows.append(("Allergies", data["allergies"] or "none recorded"))
     blocks = []
@@ -141,18 +141,17 @@ def build_png(data, signature_png, verify_url, cancelled):
     d = ImageDraw.Draw(img, "RGBA")
     d.rectangle((0, 0, PNG_W, 170), fill=NAVY)
     d.ellipse((620, -130, 940, 190), outline=(255, 255, 255, 22), width=46)
-    with Image.open(idcard.LOGO) as seal:
-        seal = seal.convert("RGBA").resize((118, 118), Image.LANCZOS)
+    seal = idcard.seal_mark(118)
     img.paste(seal, (40, 26), seal)
-    d.text((184, 62), "DAVAO ORIENTAL STATE UNIVERSITY", font=font(27, True), fill="white", anchor="lm")
-    d.text((184, 104), "Health Services Unit, Mati City", font=font(23), fill=(255, 255, 255, 200), anchor="lm")
-    d.text((184, 138), "e-Prescription", font=font(21, True), fill=(255, 204, 0), anchor="lm")
-    d.rectangle((0, 170, PNG_W, 178), fill=(255, 204, 0))
+    d.text((184, 62), "KALINGA", font=font(27, True), fill="white", anchor="lm")
+    d.text((184, 104), "Kalinga Health Team  ·  Linked by Care", font=font(23), fill=(255, 255, 255, 200), anchor="lm")
+    d.text((184, 138), "e-Prescription", font=font(21, True), fill=(224, 169, 59), anchor="lm")
+    d.rectangle((0, 170, PNG_W, 178), fill=(224, 169, 59))
     d.text((60, 232), "PRESCRIPTION", font=font(40, True), fill=NAVY, anchor="lm")
     d.text((PNG_W - 60, 226), "No. " + data["number"], font=font(26, True), fill=BLUE, anchor="rm")
     d.text((PNG_W - 60, 258), "Issued " + data["issued"], font=font(22), fill=GREY, anchor="rm")
     y = 300
-    d.line((60, y, PNG_W - 60, y), fill=(214, 222, 240), width=3)
+    d.line((60, y, PNG_W - 60, y), fill=(214, 228, 230), width=3)
     y += 22
     for label, value in rows:
         d.text((60, y + 16), label, font=font(21), fill=GREY, anchor="lm")
@@ -242,8 +241,8 @@ def register(app, h, seal, verify_url):
     def find(search):
         if not search:
             return None
-        return h.q(f"SELECT id, name, id_number, role, course FROM users WHERE active=1 AND role IN ({marks}) "
-                   "AND (name LIKE ? OR id_number LIKE ?) ORDER BY name LIMIT 20",
+        return h.q(f"SELECT id, name, member_no, role FROM users WHERE active=1 AND role IN ({marks}) "
+                   "AND (name LIKE ? OR member_no LIKE ?) ORDER BY name LIMIT 20",
                    *h.patient_roles, f"%{search}%", f"%{search}%")
 
     def doctors():
@@ -307,7 +306,7 @@ def register(app, h, seal, verify_url):
             return page("Wrong password. Nothing was issued." if refused == "wrong" else refused)
         if request.form.get("patient_shown") != p["name"]:
             return page("The patient's name changed while this page was open. Check it and try again.")
-        data = {"patient": p["name"], "id_number": p["id_number"], "age": age(p["birthdate"]), "sex": p["sex"] or "",
+        data = {"patient": p["name"], "member_no": p["member_no"], "age": age(p["birthdate"]), "sex": p["sex"] or "",
                 "allergies": " ".join((p["allergies"] or "").split())[:200], "items": items,
                 "notes": notes, "valid_until": until.isoformat(),
                 "doctor": me["name"], "license": me["license"] or "", "role": me["role"],

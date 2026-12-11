@@ -16,8 +16,8 @@ STAMP = "%Y-%m-%d %H:%M:%S"
 MAX_PIXELS = 64_000_000
 
 COMMON = {"password", "passwordpassword", "qwerty", "qwertyuiop", "qwertyqwerty", "asdfghjkl", "iloveyou",
-          "iloveyouforever", "welcome", "welcometodorsu", "letmein", "admin", "adminadmin", "administrator",
-          "changeme", "dorsu", "dorsuhealth", "dorsuclinic", "davaooriental", "abcdefghijkl", "mahalkita",
+          "iloveyouforever", "welcome", "welcometokalinga", "letmein", "admin", "adminadmin", "administrator",
+          "changeme", "kalinga", "kalingacare", "elderlycare", "linkedbycare", "abcdefghijkl", "mahalkita",
           "mahalkoikaw"}
 
 
@@ -33,7 +33,7 @@ def password_problem(password, *about):
     for value in about:
         value = (value or "").lower().split("@")[0]
         if any(len(part) >= 4 and part in low for part in [value, *value.split()]):
-            return "Do not use your name, email or ID number in the password."
+            return "Do not use your name or email in the password."
     return ""
 
 
@@ -130,9 +130,9 @@ def start_session(run, uid):
     return sid
 
 
-ACCOUNT = ("id email password name id_number role license active consent_at created qr_token course "
-           "phone birthdate sex address department blood_type allergies emergency_name emergency_phone "
-           "totp_nonce totp_on totp_last recovery email_alerts sms_alerts verified erased_at email_ok").split()
+ACCOUNT = ("id email password name member_no role license active consent_at created qr_token "
+           "phone birthdate sex address blood_type allergies emergency_name emergency_phone "
+           "totp_nonce totp_on totp_last recovery email_alerts sms_alerts erased_at email_ok").split()
 SIGNED_IN = ("SELECT " + ", ".join("u." + c for c in ACCOUNT)
              + ", CASE WHEN u.photo IS NULL THEN 0 ELSE 1 END AS has_photo"
              + ", CASE WHEN u.signature IS NULL THEN 0 ELSE 1 END AS has_signature "

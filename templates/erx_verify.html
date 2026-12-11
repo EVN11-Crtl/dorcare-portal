@@ -2,6 +2,6 @@
 {% block body %}
 {% if d %}<p class="rxstate notice {{ {'valid': 'good', 'cancelled': 'bad', 'expired': 'warn'}[state] }}">This prescription is <span class="tag {{ {'valid': 'valid', 'cancelled': 'revoked', 'expired': 'expired'}[state] }}">{{ state }}</span>. Compare it with the picture or paper you were given. This page cannot show whether it was already dispensed.</p>
 {% include "_erx_sheet.html" %}
-{% else %}<section class="card narrow verify unknown"><p class="seal"><img src="{{ url_for('static', filename='logo.png') }}" alt="">DOrSU Health Services Unit</p>
-<h1>Not verified</h1><p>No genuine prescription matches this code. Contact the Health Services Unit.</p></section>{% endif %}
+{% else %}<section class="card narrow verify unknown"><p class="seal"><img src="{{ url_for('static', filename='logo.png') }}" alt="">Kalinga</p>
+<h1>Not verified</h1><p>No genuine prescription matches this code. Contact the Kalinga team.</p></section>{% endif %}
 {% endblock %}
