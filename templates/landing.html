@@ -7,8 +7,7 @@
   <div class="scene" aria-hidden="true"><i class="glow"></i><i class="sun"></i><i class="sea"></i><i class="shine"></i><i class="wave far"></i><i class="wave near"></i></div>
 
   <div class="topbar">
-    <a class="mark" href="{{ url_for('home') }}"><img src="{{ url_for('static', filename='logo-dark.png') }}" width="60" height="60" alt="Kalinga logo"><span>Kalinga<small>Linked by Care</small></span></a>
-    <a class="button ghost" href="{{ url_for('login') }}">Sign in</a>
+    <a class="mark" href="{{ url_for('home') }}"><img src="{{ url_for('static', filename='logo-dark-sm.png') }}" width="60" height="60" alt="Kalinga logo"><span><i class="wm">Kalinga</i><small>Linked by Care</small></span></a>
   </div>
 
   <div class="hero-grid">
@@ -16,8 +15,8 @@
       <h1><span>Love bridges every distance</span> <span>when care keeps you close.</span></h1>
       <p>Kalinga helps seniors and their families remember every medicine, share prescriptions and results with the care team, and get help when it is needed.</p>
       <div class="cta">
-        <a class="button gold" href="{{ url_for('login') }}">Sign in</a>
-        <a class="button ghost" href="{{ url_for('register') }}">Create an account</a>
+        <a class="button gold press" href="{{ url_for('register') }}">Create an account</a>
+        <a class="button ghost press" href="{{ url_for('login') }}">Sign in</a>
       </div>
       <p class="who">For seniors, family members and caregivers.</p>
     </div>
@@ -78,11 +77,11 @@
 <section class="band closing">
   <h2>Ready when you are.</h2>
   <div class="cta">
-    <a class="button big-link" href="{{ url_for('login') }}">Sign in</a>
-    <a class="button secondary big-link" href="{{ url_for('register') }}">Create an account</a>
+    <a class="button big-link press" href="{{ url_for('register') }}">Create an account</a>
+    <a class="button secondary big-link press" href="{{ url_for('login') }}">Sign in</a>
   </div>
   {% include "_install.html" %}
 </section>
 
-<footer class="land-foot">Kalinga Elderly Care · Linked by Care<br>Records are confidential (RA 10173) · <a href="{{ url_for('privacy') }}">Privacy Notice</a></footer>
+<footer class="land-foot"><span class="wm">Kalinga Elderly Care</span> · Linked by Care<br>Records are confidential (RA 10173) · <a href="{{ url_for('privacy') }}">Privacy Notice</a> · <a href="{{ url_for('terms') }}">Terms of Use</a></footer>
 {% endblock %}

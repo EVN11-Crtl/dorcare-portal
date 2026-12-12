@@ -1,11 +1,11 @@
 {% from "_ui.html" import icon %}
 <aside class="auth-art">
-  <a class="auth-logo" href="{{ url_for('home') }}" title="Home page"><img src="{{ url_for('static', filename='logo-dark.png') }}" alt=""><span>Kalinga<small>Linked by Care</small></span></a>
+  <a class="auth-logo" href="{{ url_for('home') }}" title="Home page"><img src="{{ url_for('static', filename='logo-dark-sm.png') }}" width="56" height="56" alt=""><span><i class="wm">Kalinga</i><small>Linked by Care</small></span></a>
   <h2>Love bridges every distance<br>when care keeps you close.</h2>
   <ul>
     <li>{{ icon('scan') }}<span>Upload a prescription photo and follow its status</span></li>
     <li>{{ icon('alarm') }}<span>Never miss a medicine: reminders with an alarm</span></li>
     <li>{{ icon('cert') }}<span>Get medical certificates anyone can check by QR code</span></li>
   </ul>
-  <p>Kalinga · Linked by Care</p>
+  <p><span class="wm">Kalinga</span> · Linked by Care</p>
 </aside>

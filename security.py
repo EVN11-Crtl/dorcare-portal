@@ -175,10 +175,10 @@ def trusted_hosts(base_url, extra):
     return [n.strip() for n in names + extra.split(",") if n and n.strip()]
 
 
-def add_headers(resp, https):
+def add_headers(resp, https, indexable=False):
     page = resp.mimetype == "text/html"
     resp.headers["Content-Security-Policy"] = (
-        "default-src 'self'; frame-ancestors 'none'"
+        "default-src 'self'; frame-ancestors 'none'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com"
         + ("; object-src 'none'; base-uri 'none'; form-action 'self'" if page else ""))
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["X-Frame-Options"] = "DENY"
@@ -186,6 +186,6 @@ def add_headers(resp, https):
     resp.headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=(), payment=(), usb=()"
     resp.headers["Cross-Origin-Opener-Policy"] = "same-origin"
     resp.headers["Cross-Origin-Resource-Policy"] = "same-origin"
-    resp.headers["X-Robots-Tag"] = "noindex, nofollow"
+    resp.headers["X-Robots-Tag"] = "index, follow" if indexable else "noindex, nofollow"
     if https:
         resp.headers["Strict-Transport-Security"] = "max-age=31536000"

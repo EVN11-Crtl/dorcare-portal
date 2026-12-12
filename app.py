@@ -42,6 +42,7 @@ import mydata
 import notify
 import outbox
 import passwordreset
+import publicpages
 import push
 import evaluation
 import record
@@ -159,6 +160,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS one_open_visit ON attendance(user_id) WHERE ti
     reports.migrate(conn)
     emailcheck.migrate(conn)
     reminders.migrate(conn)
+    publicpages.migrate(conn)
     for name, what in database.INDEXES:
         conn.execute(f"CREATE INDEX IF NOT EXISTS {name} ON {what}")
     conn.commit()
@@ -360,7 +362,7 @@ def create_app(config=None):
 
     @app.after_request
     def headers(resp):
-        security.add_headers(resp, https)
+        security.add_headers(resp, https, request.endpoint in publicpages.INDEXABLE and resp.status_code == 200)
         if request.endpoint != "static":
             resp.headers["Cache-Control"] = "no-store"
         return resp
@@ -658,6 +660,7 @@ def create_app(config=None):
     evaluation.register(app, helpers)
     record.register(app, helpers)
     reminders.register(app, helpers)
+    publicpages.register(app, helpers)
     scheduler = maintenance.Scheduler(app, store)
     maintenance.register(app, helpers, box, scheduler)
     app.config["MAINTENANCE_ON"] = not (app.config.get("TESTING") or os.environ.get("PORTAL_NO_SCHEDULER"))

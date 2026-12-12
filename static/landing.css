@@ -83,10 +83,10 @@
   .scene .shine{animation:dawn-light 2.8s ease-out both,shine-shimmer 3s 2.8s ease-in-out infinite}
   .scene .wave.near{animation:tide 16s linear infinite}
   .scene .wave.far{animation:tide 26s linear infinite reverse}
-  .pitch h1 span,.pitch>p,.pitch .cta,.pitch .who{animation:dawn-rise .8s var(--ease) both}
+  .pitch h1 span,.pitch>p{animation:dawn-rise .6s var(--ease) both}
   .pitch h1 span:nth-child(2){animation-delay:.12s}
-  .pitch>p{animation-delay:.24s}.pitch .cta{animation-delay:.34s}.pitch .who{animation-delay:.42s}
-  .demo{animation:dawn-rise 1s .3s var(--ease) both}
+  .pitch>p{animation-delay:.12s}
+  .demo{animation:dawn-rise .7s .15s var(--ease) both}
 
   .paper .beam{animation:dawn-scan 2.4s .9s ease-in-out infinite}
   .track li{animation:track-loop 9s infinite backwards}
@@ -149,7 +149,7 @@
 }
 @media(max-width:480px){
   .dawn{--wrap:18px}
-  .mark span{font-size:14px}.mark small{font-size:11px}.mark img{width:46px;height:46px}
+  .mark span{font-size:14px}.mark small{font-size:12px}.mark img{width:46px;height:46px}
   .pitch .cta .button{flex:1 1 100%}
 }
 
@@ -159,3 +159,24 @@
 .pitch h1 span+span{margin-top:.1em;font-weight:700;color:rgba(255,255,255,.94)}
 @media(min-width:700px) and (max-width:1099px){.pitch h1{font-size:clamp(2.4rem,5.4vw,3.2rem)}}
 @media(min-width:1100px){.pitch h1{font-size:min(3.6rem,calc((100vw - 540px) / 11.8));max-width:none}.pitch h1 span{white-space:nowrap}}
+.pitch h1{font-family:"Merriweather",Georgia,"Times New Roman",serif;font-weight:900;letter-spacing:-.01em;line-height:1.25}
+.pitch h1 span+span{font-weight:700}
+@media(min-width:1100px){.pitch h1{font-size:min(2.9rem,calc((100vw - 540px) / 14.2))}}
+@media(min-width:700px) and (max-width:1099px){.pitch h1{font-size:clamp(1.8rem,4.4vw,2.5rem)}}
+@media(max-width:699px){.pitch h1{font-size:clamp(1.25rem,5.4vw,1.9rem)}}
+.mark small{font-size:12px}
+
+.landing .button.gold{background:linear-gradient(180deg,#ffd467,#f2a81d);border-color:#e29a10;color:#0e3a44;font-weight:800;box-shadow:0 1px 0 rgba(255,255,255,.55) inset,0 16px 32px -10px rgba(242,168,29,.85)}
+.landing .button.gold:hover{background:linear-gradient(180deg,#ffdc82,#f7b32e);filter:none;transform:translateY(-2px);box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 20px 36px -10px rgba(242,168,29,.95)}
+.landing .button.ghost{font-weight:700}
+.landing .closing .button:not(.secondary){box-shadow:0 14px 28px -12px rgba(25,107,126,.9)}
+.landing .button.press{position:relative;overflow:hidden;isolation:isolate}
+.landing .button.press::after{content:"";position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:currentColor;opacity:0;pointer-events:none;z-index:-1}
+@media(prefers-reduced-motion:no-preference){
+  .landing .button.press.pressing{animation:press-pop .34s var(--ease)}
+  .landing .button.press.pressing::after{animation:press-ripple .5s ease-out}
+}
+@keyframes press-pop{0%{transform:scale(1)}35%{transform:scale(.93)}100%{transform:scale(1.03)}}
+@keyframes press-ripple{0%{opacity:.28;transform:scale(1)}100%{opacity:0;transform:scale(34)}}
+.landing .button.ghost{background:rgba(255,255,255,.16);border:1.5px solid rgba(255,255,255,.7);color:#fff}
+.landing .button.ghost:hover{background:rgba(255,255,255,.28);transform:translateY(-2px)}

@@ -82,11 +82,13 @@ def register(app, h):
                         f"WHERE {between('d.created')} GROUP BY m.id, m.name, m.unit ORDER BY n DESC, m.name LIMIT 10", *span)
         low = h.q("SELECT id, name, unit, stock, low_at FROM medicines WHERE active=1 AND stock<=low_at "
                   "ORDER BY stock, lower(name) LIMIT 20")
+        views = h.q("SELECT path, SUM(n) n FROM page_views WHERE day BETWEEN ? AND ? GROUP BY path ORDER BY n DESC", *span) \
+            if g.user["role"] == "admin" else []
         monthly = months(today)
         top = max([m["visits"] for m in monthly] + [1])
         return render_template("statistics.html", start=start.isoformat(), end=end.isoformat(), summary=summary,
                                diagnoses=diagnoses, groups=groups, purposes=purposes, medicines=medicines,
-                               low=low, monthly=monthly, top=top, today=today.isoformat())
+                               low=low, views=views, monthly=monthly, top=top, today=today.isoformat())
 
     def alert(level, title, detail, endpoint="", **args):
         return {"level": level, "title": title, "detail": detail, "endpoint": endpoint, "args": args}

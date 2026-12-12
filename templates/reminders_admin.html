@@ -10,7 +10,8 @@
 </div>
 <form method="get" class="filters card"><label>Find a person or medicine<input type="search" name="q" value="{{ term }}" maxlength="60" placeholder="Name or medicine"></label><div class="actions"><button>Search</button>{% if term %}<a class="button secondary" href="{{ url_for('reminders_admin') }}">Clear</a>{% endif %}</div></form>
 <h2>Today</h2>
-{% if items %}<ul class="doselist card">{% for i in items %}{{ today_row(i, true, '/admin/reminders') }}{% endfor %}</ul>
+{% if items %}<ul class="doselist card">{% for i in items[:5] %}{{ today_row(i, true, '/admin/reminders') }}{% endfor %}</ul>
+{% if items|length > 5 %}<details class="more"><summary>Show {{ items|length - 5 }} more</summary><ul class="doselist card">{% for i in items[5:] %}{{ today_row(i, true, '/admin/reminders') }}{% endfor %}</ul></details>{% endif %}
 {% else %}<p class="card quiet">No medicine is due today{% if term %} for this search{% endif %}.</p>{% endif %}
 <h2>All reminders</h2>
 {% if rows %}<table class="records"><tr><th>Person</th><th>Medicine and schedule</th><th>Status</th><th></th></tr>

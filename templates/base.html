@@ -6,12 +6,17 @@
 <meta name="theme-color" content="#1f6f78">
 {% if user %}<meta name="csrf" content="{{ csrf_token() }}">{% endif %}
 <link rel="preload" href="{{ url_for('static', filename='fonts/dmsans.woff') }}" as="font" type="font/woff" crossorigin>
-<link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
+<meta name="description" content="{% block description %}Kalinga Elderly Care helps seniors and their families keep track of medicines, prescriptions, laboratory results and medical certificates, with a care team close by.{% endblock %}">
+{% if not user %}<link rel="canonical" href="{{ site_url() }}{{ request.path }}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Kalinga"><meta property="og:title" content="Kalinga · Linked by Care"><meta property="og:description" content="Love bridges every distance when care keeps you close. Medicine reminders, prescriptions, results and certificates for seniors and their families.">
+<meta property="og:url" content="{{ site_url() }}{{ request.path }}"><meta property="og:image" content="{{ site_url() }}{{ url_for('static', filename='social.png') }}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Kalinga, Linked by Care. Love bridges every distance when care keeps you close.">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="Kalinga · Linked by Care"><meta name="twitter:image" content="{{ site_url() }}{{ url_for('static', filename='social.png') }}">{% endif %}
+<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/png" href="{{ url_for('static', filename='favicon.png') }}">
 <link rel="apple-touch-icon" href="{{ url_for('static', filename='touch-icon.png') }}">
 <link rel="manifest" href="{{ url_for('manifest') }}">
 {% block head %}{% endblock %}
 <title>{% if user and unread_count() %}({{ unread_count() }}) {% endif %}{% block title %}Home{% endblock %} · Kalinga</title>
-<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Merriweather:wght@700;900&display=swap"><link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 {% block style %}{% endblock %}
 <script src="{{ url_for('static', filename='app.js') }}" defer></script>
 {% if user and alarm_on() %}<script src="{{ url_for('static', filename='reminders.js') }}" defer></script>{% endif %}
@@ -27,18 +32,18 @@
 <div id="busy" role="status" hidden><div class="busy-box"><span class="loader" aria-hidden="true"><i></i><i></i><b></b></span><p id="busy-text">Working…</p></div></div>
 {% if user %}
 <header>
-  <a class="brand" href="{{ url_for('home') }}"><img src="{{ url_for('static', filename='logo-dark.png') }}" alt=""><span>Kalinga<small>Linked by Care</small></span></a>
+  <a class="brand" href="{{ url_for('home') }}"><img src="{{ url_for('static', filename='logo-dark-sm.png') }}" width="40" height="40" alt=""><span><i class="wm">Kalinga</i><small>Linked by Care</small></span></a>
   {% if not patient %}<input type="checkbox" id="menu" class="menu-toggle"><label for="menu" class="menu-button">☰ Menu <b class="count"{% if not unread_count() %} hidden{% endif %}>{{ unread_count() }}</b></label>{% endif %}
   {% if patient and not pending %}<div class="quick">{{ item('history', 'History', 'clock') }}{{ bell() }}{{ item('account', 'Account', 'user') }}</div>{% endif %}
   {% if not pending %}<nav aria-label="Main">
     {% if patient %}
-      {{ item('home', 'Home', 'home') }}
-      {{ item('reminders_page', 'Reminders', 'alarm', ['reminder_new', 'reminder_edit', 'reminder_from_scan'], short='Reminders') }}
-      {{ item('erx_list', 'e-Prescription', 'pen', ['erx_view'], 'erx', short='e-Rx') }}
-      {{ item('prescriptions', 'AI Reader', 'scan', ['prescription'], 'prescription', short='AI Reader') }}
-      {{ item('labs', 'Laboratory Result', 'flask', ['lab'], 'lab', short='Laboratory') }}
-      {{ item('certs', 'Medical Certificate', 'cert', ['cert'], 'certificate', short='Certificate') }}
-      {{ item('health_chat', 'Health Chat', 'chat', ['chat_view'], 'chat', short='Chat') }}
+      {{ item('home', 'Home', 'home', extra='t1') }}
+      {{ item('reminders_page', 'Reminders', 'alarm', ['reminder_new', 'reminder_edit', 'reminder_from_scan'], short='Reminders', extra='t2') }}
+      {{ item('prescriptions', 'AI Reader', 'scan', ['prescription'], 'prescription', short='AI Reader', extra='t3') }}
+      {{ item('erx_list', 'e-Prescription', 'pen', ['erx_view'], 'erx', short='e-Rx', extra='t4') }}
+      {{ item('labs', 'Laboratory Result', 'flask', ['lab'], 'lab', short='Laboratory', extra='extra') }}
+      {{ item('certs', 'Medical Certificate', 'cert', ['cert'], 'certificate', short='Certificate', extra='extra') }}
+      {{ item('health_chat', 'Health Chat', 'chat', ['chat_view'], 'chat', short='Chat', extra='t5') }}
       {{ item('history', 'History', 'clock', extra='wide') }}
     {% else %}
       {{ item('home', 'Dashboard', 'home') }}
@@ -112,7 +117,9 @@
   </div>
 </div>
 <noscript><style>.popup-layer[hidden]{display:grid!important}</style></noscript>{% endif %}
-<footer>Kalinga Elderly Care · Linked by Care · Records are confidential (RA 10173) · <a href="{{ url_for('privacy') }}">Privacy Notice</a>{% if user and not pending and request.endpoint != 'report_problem' %} · <a href="{{ url_for('report_problem', **{'from': request.path}) }}">Report a problem</a>{% endif %}</footer>
+<footer><span class="wm">Kalinga Elderly Care</span> · Linked by Care · Records are confidential (RA 10173) · <a href="{{ url_for('privacy') }}">Privacy Notice</a> · <a href="{{ url_for('terms') }}">Terms of Use</a>{% if user and not pending and request.endpoint != 'report_problem' %} · <a href="{{ url_for('report_problem', **{'from': request.path}) }}">Report a problem</a>{% endif %}</footer>
+
 </div>
+{% if not user and not notice_seen %}<form class="cookie" method="get" action="{{ url_for('cookies_ok') }}" role="region" aria-label="Cookies"><input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}"><p>Kalinga only uses the cookies it needs to keep you signed in and your account safe. There are no advertising or tracking cookies. <a href="{{ url_for('privacy') }}">Read more</a></p><button class="small">Got it</button></form>{% endif %}
 </body>
 </html>

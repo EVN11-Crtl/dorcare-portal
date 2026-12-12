@@ -108,6 +108,9 @@ CREATE INDEX IF NOT EXISTS reports_open ON portal.problem_reports(handled_at, id
 CREATE INDEX IF NOT EXISTS reports_user ON portal.problem_reports(user_id);
 CREATE INDEX IF NOT EXISTS reports_handler ON portal.problem_reports(handled_by);
 
+CREATE TABLE IF NOT EXISTS portal.page_views(
+  day text NOT NULL, path text NOT NULL, n integer NOT NULL DEFAULT 0, PRIMARY KEY(day, path));
+
 CREATE TABLE IF NOT EXISTS portal.push_subs(
   digest text PRIMARY KEY, endpoint text NOT NULL,
   user_id integer NOT NULL REFERENCES portal.users(id), sid text, created text);
@@ -219,6 +222,7 @@ ALTER TABLE portal.login_blocks ENABLE ROW LEVEL SECURITY;
 ALTER TABLE portal.push_subs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE portal.email_tokens ENABLE ROW LEVEL SECURITY;
 ALTER TABLE portal.problem_reports ENABLE ROW LEVEL SECURITY;
+ALTER TABLE portal.page_views ENABLE ROW LEVEL SECURITY;
 ALTER TABLE portal.visits ENABLE ROW LEVEL SECURITY;
 ALTER TABLE portal.medicines ENABLE ROW LEVEL SECURITY;
 ALTER TABLE portal.dispenses ENABLE ROW LEVEL SECURITY;

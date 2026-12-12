@@ -326,7 +326,7 @@ class SecurityTest(PortalBase):
             self.assertEqual(self.a.post(path, data={"csrf": "0" * 32}).status_code, 400, path)
 
     def test_signed_out_visitors_see_nothing_private(self):
-        public = {"home", "login", "register", "verify", "erx_verify", "forgot", "manifest", "service_worker", "privacy", "healthz"}
+        public = {"home", "login", "register", "verify", "erx_verify", "forgot", "manifest", "service_worker", "privacy", "terms", "healthz", "robots", "sitemap", "favicon", "cookies_ok"}
         visitor = self.app.test_client()
         for endpoint, path in self.routes("GET"):
             if endpoint not in public:

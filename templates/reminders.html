@@ -27,7 +27,7 @@
 </article>
 {% else %}<section class="card empty"><h2>No reminders yet</h2><p>Add the medicines you take so you never miss a dose. The easiest way is to scan your prescription.</p><div class="actions"><a class="button" href="{{ url_for('reminder_new') }}">Add a reminder</a><a class="button secondary" href="{{ url_for('prescriptions') }}">Scan a prescription</a></div></section>{% endfor %}
 
-{% if recent %}<h2>Recent doses</h2>
+{% if recent %}<details class="more recent"><summary>Recent doses</summary>
 <table class="records"><tr><th>When</th><th>Medicine</th><th>What happened</th></tr>
-{% for d in recent %}<tr><td data-label="When">{{ d.due_at|when }}</td><td data-label="Medicine">{{ d.medicine }}{% if d.dosage %} {{ d.dosage }}{% endif %}</td><td data-label="What happened">{% set s = d.status %}<span class="tag dose-{{ s }}">{{ {'taken':'Taken','skipped':'Skipped','missed':'Missed','due':'Waiting'}.get(s, s) }}</span></td></tr>{% endfor %}</table>{% endif %}
+{% for d in recent %}<tr><td data-label="When">{{ d.due_at|when }}</td><td data-label="Medicine">{{ d.medicine }}{% if d.dosage %} {{ d.dosage }}{% endif %}</td><td data-label="What happened">{% set s = d.status %}<span class="tag dose-{{ s }}">{{ {'taken':'Taken','skipped':'Skipped','missed':'Missed','due':'Waiting'}.get(s, s) }}</span></td></tr>{% endfor %}</table></details>{% endif %}
 {% endblock %}

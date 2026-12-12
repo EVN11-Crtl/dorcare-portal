@@ -1,0 +1,45 @@
+{% extends "base.html" %}{% block title %}Terms of Use{% endblock %}
+{% block description %}The rules for using Kalinga Elderly Care: what the service is for, what it is not, and what we ask of you.{% endblock %}
+{% block body %}
+<section class="card prose">
+<p class="seal"><img src="{{ url_for('static', filename='logo-sm.png') }}" width="72" height="72" alt=""><span class="wm">Kalinga</span></p>
+<h1>Terms of Use</h1>
+<p class="muted">Kalinga Elderly Care. Last updated 12 December 2026.</p>
+
+<h2>What Kalinga is</h2>
+<p>Kalinga is a portal that helps seniors, their families and the care team keep track of medicines, prescriptions, laboratory results and medical certificates. By creating an account or using the portal you agree to these terms.</p>
+
+<h2>What Kalinga is not</h2>
+<ul>
+<li><b>It is not for emergencies.</b> If someone is in danger, call your local emergency number or go to the nearest hospital. Do not wait for a reply here.</li>
+<li><b>The AI is a helper, not a doctor.</b> The prescription reader and Health Chat can make mistakes. Check what they show with a nurse, doctor or pharmacist before you act on it.</li>
+<li><b>Reminders can fail.</b> An alarm only rings while the app is open or the phone allows it. Do not depend on it alone for medicine that you must never miss.</li>
+</ul>
+
+<h2>Your account</h2>
+<ul>
+<li>Give true details and keep your password private. You are responsible for what is done with your account.</li>
+<li>Tell the clinic at once if you think someone else knows your password.</li>
+<li>A family member or caregiver may only use the account of a senior with that person's permission.</li>
+</ul>
+
+<h2>What you may send</h2>
+<ul>
+<li>Send only documents that are yours, or that you are allowed to share, such as those of a senior you care for.</li>
+<li>Do not upload anything unlawful, harmful or unrelated to care, and do not try to break into the portal or other people's records.</li>
+</ul>
+
+<h2>The clinic's decisions</h2>
+<p>Doctors and nurses decide whether a prescription, result or certificate request is accepted. An issued e-Prescription or medical certificate is valid only while its QR code shows it as genuine. The clinic may close an account that is misused.</p>
+
+<h2>Availability</h2>
+<p>We work to keep Kalinga running, but it may be down for repairs or because of services we depend on. We may change or stop a feature, and we will update this page when the terms change.</p>
+
+<h2>Your information</h2>
+<p>How we handle your information is explained in the <a href="{{ url_for('privacy') }}">Privacy Notice</a>.</p>
+
+<h2>Questions</h2>
+<p>Ask the care desk or the Data Protection Officer named in the Privacy Notice. These terms are governed by the laws of the Republic of the Philippines.</p>
+<p class="center"><a href="{{ url_for('home') }}">Back</a></p>
+</section>
+{% endblock %}

@@ -49,15 +49,12 @@
     if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey ||
         event.shiftKey || link.target || link.hasAttribute("data-download") ||
         link.origin !== location.origin || link.getAttribute("href").startsWith("#")) return;
-    bar.classList.add("go");
-
-    if (!link.closest("header, .paths, .back, .topbar, .cta, .auth-form")) return;
-    clearTimeout(slow);
-    slow = setTimeout(() => {
-      busyText.textContent = "Loading…";
-      busy.hidden = false;
-      slow = setTimeout(idle, 10000);
-    }, 400);
+    const tabs = link.closest("header nav");
+    if (tabs) {
+      tabs.querySelectorAll("a.on").forEach(a => { a.classList.remove("on"); a.removeAttribute("aria-current"); });
+      link.classList.add("on");
+      link.setAttribute("aria-current", "page");
+    }
   });
 
   const lock = document.querySelector("[data-countdown]");
@@ -316,3 +313,21 @@ document.addEventListener("click", (event) => {
     if (!toast.hidden) timer = setTimeout(() => { toast.hidden = true; }, 8000);
   }).observe(toast, { attributes: true, attributeFilter: ["hidden"] });
 })();
+
+document.addEventListener("click", event => {
+  const link = event.target.closest && event.target.closest("a.press");
+  if (!link || event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  event.preventDefault();
+  link.classList.remove("pressing");
+  void link.offsetWidth;
+  link.classList.add("pressing");
+  setTimeout(() => { window.location.href = link.href; }, 230);
+});
+
+document.addEventListener("submit", event => {
+  const form = event.target;
+  if (!form.classList || !form.classList.contains("cookie") || !window.fetch) return;
+  event.preventDefault();
+  fetch(form.action + "?next=/", { credentials: "same-origin" }).then(() => form.remove(), () => form.submit());
+});

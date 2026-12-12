@@ -7,7 +7,8 @@
   {% if admin %}
   <div class="remcounts"><span class="rc due"><b>{{ p.counts.due + p.counts.snoozed }}</b> to take now</span><span class="rc missed"><b>{{ p.counts.missed }}</b> missed</span><span class="rc taken"><b>{{ p.counts.taken }}</b> taken</span><span class="rc upcoming"><b>{{ p.counts.upcoming }}</b> coming up</span></div>
   {% endif %}
-  {% if p.up %}<ul class="doselist">{% for i in p.up %}{{ today_row(i, admin, '/') }}{% endfor %}</ul>
+  {% if p.up %}<ul class="doselist">{% for i in p.up[:3] %}{{ today_row(i, admin, '/') }}{% endfor %}</ul>
+  {% if p.up|length > 3 %}<details class="more"><summary>Show {{ p.up|length - 3 }} more</summary><ul class="doselist">{% for i in p.up[3:] %}{{ today_row(i, admin, '/') }}{% endfor %}</ul></details>{% endif %}
   {% elif p.total %}<p class="quiet-line">{{ 'All medicines for today are done. Well done!' if not admin else 'Nothing is waiting right now.' }}</p>
   {% else %}<p class="quiet-line">{{ 'No medicine reminders for today.' }} {% if not admin %}<a href="{{ url_for('reminder_new') }}">Add a reminder</a>{% else %}<a href="{{ url_for('reminders_admin') }}">Set one for a person</a>{% endif %}</p>{% endif %}
 </section>

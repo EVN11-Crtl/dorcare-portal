@@ -368,9 +368,9 @@ class PhoneAppTest(Base):
         self.assertEqual((r.status_code, r.mimetype), (200, "text/javascript"))
         script = r.get_data(as_text=True)
         self.assertEqual(re.findall(r'"(/[^"]*)"', script.split("const KEEP")[1].split("\n")[0]),
-                         ["/static/offline.html", "/static/style.css", "/static/logo.png"])
+                         ["/static/offline.html", "/static/style.css", "/static/logo-sm.png"])
         self.assertNotIn(".put(", script)
-        for path in ("/static/offline.html", "/static/style.css", "/static/logo.png"):
+        for path in ("/static/offline.html", "/static/style.css", "/static/logo-sm.png"):
             self.assertEqual(c.get(path).status_code, 200)
 
 

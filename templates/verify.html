@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% block title %}Verify certificate{% endblock %}
 {% block body %}
 <section class="card narrow verify {{ state if d else 'unknown' }}">
-<p class="seal"><img src="{{ url_for('static', filename='logo.png') }}" alt="">Kalinga</p>
+<p class="seal"><img src="{{ url_for('static', filename='logo-sm.png') }}" width="72" height="72" alt=""><span class="wm">Kalinga</span></p>
 {% if d %}
 <h1><span class="tag {{ state }}">{{ state }}</span> certificate</h1>
 <dl><dt>Number</dt><dd>{{ d.number }}</dd><dt>Issued to</dt><dd>{{ d.patient }}</dd><dt>Purpose</dt><dd>{{ d.purpose }}</dd>

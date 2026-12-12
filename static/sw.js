@@ -1,7 +1,7 @@
 
 
-const CACHE = "kalinga-offline-48";
-const KEEP = ["/static/offline.html", "/static/style.css", "/static/logo.png"];
+const CACHE = "kalinga-offline-59";
+const KEEP = ["/static/offline.html", "/static/style.css", "/static/logo-sm.png"];
 
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(c => c.addAll(KEEP)).then(() => self.skipWaiting()));

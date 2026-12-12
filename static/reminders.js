@@ -62,14 +62,14 @@
 
   const ring = () => {
     chime();
-    if (navigator.vibrate) navigator.vibrate([400, 200, 400, 200, 400]);
+    if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate([400, 200, 400, 200, 400]);
   };
 
   const stopRinging = () => {
     clearInterval(beat); clearInterval(flash);
     beat = flash = 0;
     document.title = baseTitle;
-    if (navigator.vibrate) navigator.vibrate(0);
+    if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(0);
   };
 
   const make = (tag, cls, text) => {

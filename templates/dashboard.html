@@ -11,20 +11,19 @@
 {% if d.alerts['items'] %}<section class="alerts" aria-label="Alerts"><div class="card-head"><h2>Needs attention{% if d.alerts.serious %} <b class="count">{{ d.alerts.serious }}</b>{% endif %}</h2>{% if user.role == 'admin' %}<a class="button secondary small" href="{{ url_for('alerts_page') }}">All alerts</a>{% endif %}</div>
 {% for a in d.alerts['items'] %}{{ card(a) }}{% endfor %}{% if d.alerts.more and user.role == 'admin' %}<p class="muted"><a href="{{ url_for('alerts_page') }}">{{ d.alerts.more }} more</a></p>{% endif %}</section>{% endif %}
 {% set seen = marks() %}
-{% for c in d.categories %}{% set detail = {'prescription':'prescription','lab':'lab','certificate':'cert'}[c.kind] %}
-<section class="category" aria-label="{{ kind_name(c.kind) }}">
-<div class="card-head"><h2><span class="chip {{ {'prescription':'rx','lab':'lab','certificate':'certificate'}[c.kind] }}">{{ icon({'prescription':'scan','lab':'flask','certificate':'cert'}[c.kind]) }}</span>{{ kind_name(c.kind) }} {{ unopened(waiting_counts()[c.kind]) }}</h2><a class="button secondary small" href="{{ url_for('submissions', kind=c.kind) }}">Open {{ kind_name(c.kind) }} tab</a></div>
-<div class="tiles three">
-  {% for s in STAGES %}<a class="tile stat {{ s }}" href="{{ url_for('submissions', kind=c.kind, stage=s) }}"><b>{{ c.stages[s] }}</b>{{ stage_label(c.kind, s) }}</a>{% endfor %}
-</div>
-{% if c.queue %}<table class="records"><tr><th>Waiting longest</th><th>Person</th><th>Sent</th><th></th></tr>
-{% for r in c.queue %}{% set mark = seen.get((r.kind, r.id)) %}<tr{% if mark %} class="unopened"{% endif %}><td data-label="Item"><div>{{ unopened(mark) }}<b>{{ kind_name(r.kind) }} #{{ r.id }}</b></div></td><td data-label="Person">{{ r.name }}</td><td data-label="Sent">{{ r.created|when }}</td><td data-label="Action"><a class="button small" href="{{ url_for(detail, rid=r.id) }}">Review</a></td></tr>
-{% endfor %}</table>{% else %}<p class="quiet-line">Nothing is waiting.</p>{% endif %}
+<section class="card requests" aria-label="Requests">
+<div class="card-head"><h2>Requests</h2></div>
+<table class="records keep tally"><tr><th>Type</th>{% for s in STAGES %}<th>{{ {'pending':'Pending','wrong':'Wrong','completed':'Done'}[s] }}</th>{% endfor %}</tr>
+{% for c in d.categories %}<tr><td><a class="rowlink" href="{{ url_for('submissions', kind=c.kind) }}"><span class="chip {{ {'prescription':'rx','lab':'lab','certificate':'certificate'}[c.kind] }}">{{ icon({'prescription':'scan','lab':'flask','certificate':'cert'}[c.kind]) }}</span>{{ kind_name(c.kind) }} {{ unopened(waiting_counts()[c.kind]) }}</a></td>
+{% for s in STAGES %}<td><a class="num {{ s }}" href="{{ url_for('submissions', kind=c.kind, stage=s) }}" aria-label="{{ stage_label(c.kind, s) }}">{{ c.stages[s] }}</a></td>{% endfor %}</tr>
+{% endfor %}</table>
+{% set ns = namespace(n=0) %}{% for c in d.categories %}{% set ns.n = ns.n + c.queue|length %}{% endfor %}
+{% if ns.n %}<h3>Waiting longest</h3><ul class="queue">
+{% for c in d.categories %}{% set detail = {'prescription':'prescription','lab':'lab','certificate':'cert'}[c.kind] %}{% for r in c.queue %}{% set mark = seen.get((r.kind, r.id)) %}<li{% if mark %} class="unopened"{% endif %}><span>{{ unopened(mark) }}<b>{{ kind_name(r.kind) }} #{{ r.id }}</b><small>{{ r.name }} · {{ r.created|when }}</small></span><a class="button small" href="{{ url_for(detail, rid=r.id) }}">Review</a></li>{% endfor %}{% endfor %}</ul>
+{% else %}<p class="quiet-line">Nothing is waiting.</p>{% endif %}
 </section>
-{% endfor %}
 <p class="muted">{{ d.today }} clinic visit(s) today · {{ d.inside }} not timed out · {{ d.people }} active users</p>
 <h2>Recent activity</h2>
-<table><tr><th>When</th><th>Who</th><th>What</th></tr>
-{% for r in d.activity %}<tr><td data-label="When">{{ r.created|when }}</td><td data-label="Who">{{ r.actor or 'Not signed in' }}</td><td data-label="What">{{ r.action|fullnames }}</td></tr>{% endfor %}</table>
+<ul class="feed card">{% for r in d.activity[:6] %}<li><b>{{ r.action|fullnames }}</b><small>{{ r.actor or 'Not signed in' }} · {{ r.created|when }}</small></li>{% endfor %}</ul>
 {% if user.role == 'admin' %}<p><a href="{{ url_for('activity') }}">Open the full activity log</a></p>{% endif %}
 {% endblock %}
